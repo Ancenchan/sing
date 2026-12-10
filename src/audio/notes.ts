@@ -3,6 +3,13 @@ export const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A',
 export const SCALE_MIN_MIDI = 40 // E2
 export const SCALE_MAX_MIDI = 84 // C6
 
+/** 刻度行高（px），需与 styles.css 中 .note-label 的高度一致 */
+export const SCALE_ROW_HEIGHT = 22
+
+/** 全部半音，从高到低（C6 → E2），共 45 个，每个音都展示且可点击 */
+export const SCALE_MIDIS: number[] = []
+for (let m = SCALE_MAX_MIDI; m >= SCALE_MIN_MIDI; m--) SCALE_MIDIS.push(m)
+
 export function midiToFrequency(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12)
 }
@@ -18,45 +25,12 @@ export function midiToNoteName(midi: number): string {
   return `${name}${octave}`
 }
 
-export function midiToCents(midi: number): number {
-  return Math.round((midi - Math.round(midi)) * 100)
+/** 是否为升降音（黑键），用于刻度视觉分层 */
+export function isAccidental(midi: number): boolean {
+  return [1, 3, 6, 8, 10].includes(midi % 12)
 }
 
-/** 图表纵轴：MIDI → 距顶部百分比（0~100），高音在上 */
-export function yPercentForMidi(midi: number): number {
-  return ((SCALE_MAX_MIDI - midi) / (SCALE_MAX_MIDI - SCALE_MIN_MIDI)) * 100
-}
-
-function isNatural(midi: number): boolean {
-  return [0, 2, 4, 5, 7, 9, 11].includes(midi % 12)
-}
-
-/**
- * 按容器高度抽稀刻度标签：优先自然音，保证最小垂直间距；
- * forced（当前音/极值音）强制显示，与过密的自然音标签替换而非重叠。
- */
-export function visibleScaleMidis(heightPx: number, forced: number[] = []): number[] {
-  const minGapPercent = Math.min((26 / Math.max(heightPx, 1)) * 100, 100)
-  const result: number[] = []
-  let lastY = -Infinity
-  for (let m = SCALE_MAX_MIDI; m >= SCALE_MIN_MIDI; m--) {
-    if (!isNatural(m)) continue
-    const y = yPercentForMidi(m)
-    if (y - lastY >= minGapPercent) {
-      result.push(m)
-      lastY = y
-    }
-  }
-  for (const f of forced) {
-    const r = Math.round(f)
-    if (r < SCALE_MIN_MIDI || r > SCALE_MAX_MIDI || result.includes(r)) continue
-    const y = yPercentForMidi(r)
-    for (let i = result.length - 1; i >= 0; i--) {
-      if (Math.abs(yPercentForMidi(result[i]) - y) < minGapPercent * 0.7) {
-        result.splice(i, 1)
-      }
-    }
-    result.push(r)
-  }
-  return result.sort((a, b) => b - a)
+/** 图表纵轴：MIDI → 行带中心 y 像素，支持连续值平滑映射，高音在上 */
+export function yPixelsForMidi(midi: number): number {
+  return (SCALE_MAX_MIDI - midi + 0.5) * SCALE_ROW_HEIGHT
 }

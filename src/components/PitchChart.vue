@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { SCALE_MAX_MIDI, SCALE_MIN_MIDI, visibleScaleMidis, yPercentForMidi } from '../audio/notes'
+import {
+  SCALE_MAX_MIDI,
+  SCALE_MIDIS,
+  SCALE_MIN_MIDI,
+  SCALE_ROW_HEIGHT,
+  yPixelsForMidi,
+} from '../audio/notes'
 import type { PitchSample } from '../composables/usePitchSession'
 
 const props = defineProps<{
@@ -8,9 +14,6 @@ const props = defineProps<{
   sampleVersion: number
   durationSec: number
   recording: boolean
-  currentMidi: number | null
-  minMidi: number | null
-  maxMidi: number | null
 }>()
 
 const WINDOW_SECONDS = 30
@@ -53,19 +56,13 @@ function draw() {
   const end = Math.max(WINDOW_SECONDS, props.durationSec)
   const start = end - WINDOW_SECONDS
   const xForTime = (t: number) => ((t - start) / WINDOW_SECONDS) * width
-  const yForMidi = (m: number) => (yPercentForMidi(m) / 100) * height
+  const yForMidi = yPixelsForMidi
 
-  // 横网格线，与两侧刻度标签一致
-  const forced: number[] = []
-  if (props.currentMidi !== null) forced.push(props.currentMidi)
-  if (props.minMidi !== null) forced.push(props.minMidi)
-  if (props.maxMidi !== null) forced.push(props.maxMidi)
-  const labelMidis = visibleScaleMidis(height, forced)
-
+  // 横网格线：每个半音行带边界一条，与两侧全部刻度对齐
   ctx.lineWidth = 1
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)'
-  for (const midi of labelMidis) {
-    const y = Math.round(yForMidi(midi)) + 0.5
+  ctx.strokeStyle = 'rgba(240, 100, 154, 0.08)'
+  for (let i = 0; i <= SCALE_MIDIS.length; i++) {
+    const y = Math.round(i * SCALE_ROW_HEIGHT) + 0.5
     ctx.beginPath()
     ctx.moveTo(0, y)
     ctx.lineTo(width, y)
@@ -73,7 +70,7 @@ function draw() {
   }
 
   // 竖网格 + 秒数标签（每 5 秒）
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'
+  ctx.fillStyle = '#c9a9b6'
   ctx.font = '11px system-ui, sans-serif'
   ctx.textAlign = 'center'
   const firstTick = Math.max(0, Math.ceil(start / 5) * 5)
@@ -86,8 +83,8 @@ function draw() {
     ctx.fillText(`${t}s`, x, 14)
   }
 
-  // 黄色轨迹：静音或超范围处断线，不跨段连接
-  ctx.strokeStyle = '#f0c940'
+  // 粉色轨迹：静音或超范围处断线，不跨段连接
+  ctx.strokeStyle = '#ef5f97'
   ctx.lineWidth = 2
   ctx.lineJoin = 'round'
   ctx.lineCap = 'round'
@@ -121,7 +118,7 @@ function draw() {
 
   // 当前检测位置圆点
   if (props.recording && hasLast) {
-    ctx.fillStyle = '#f0c940'
+    ctx.fillStyle = '#ef5f97'
     ctx.beginPath()
     ctx.arc(lastX, lastY, 4, 0, Math.PI * 2)
     ctx.fill()
