@@ -27,10 +27,10 @@ const playingMidi = ref<number | null>(null)
 const playError = ref('')
 let activePlayId = 0
 
-async function onSelectNote(midi: number) {
+function onSelectNote(midi: number) {
   playError.value = ''
   try {
-    const id = await playNote(midi, (endedId) => {
+    const id = playNote(midi, (endedId) => {
       // 旧音结束事件不影响最新播放状态
       if (endedId === activePlayId) playingMidi.value = null
     })

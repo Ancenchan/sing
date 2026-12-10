@@ -134,30 +134,25 @@ button:focus-visible {
 }
 
 .note-label {
-  height: 22px; /* 与 notes.ts 的 SCALE_ROW_HEIGHT 对应 */
+  height: 24px; /* 与 notes.ts 的 SCALE_ROW_HEIGHT 对应 */
   display: flex;
   align-items: center;
   justify-content: flex-end;
   background: none;
   border: 1px solid transparent;
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
   padding: 0 4px;
   border-radius: 6px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.note-label.accidental {
-  color: var(--muted);
-}
-
 .note-label:hover {
   background: var(--card-hover);
 }
 
-.note-label.current,
-.note-label.current.accidental {
+.note-label.current {
   background: var(--accent);
   color: #fff;
   font-weight: 700;

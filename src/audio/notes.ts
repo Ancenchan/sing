@@ -4,11 +4,24 @@ export const SCALE_MIN_MIDI = 40 // E2
 export const SCALE_MAX_MIDI = 84 // C6
 
 /** 刻度行高（px），需与 styles.css 中 .note-label 的高度一致 */
-export const SCALE_ROW_HEIGHT = 22
+export const SCALE_ROW_HEIGHT = 24
 
-/** 全部半音，从高到低（C6 → E2），共 45 个，每个音都展示且可点击 */
-export const SCALE_MIDIS: number[] = []
-for (let m = SCALE_MAX_MIDI; m >= SCALE_MIN_MIDI; m--) SCALE_MIDIS.push(m)
+const NATURAL_PITCH_CLASSES = [0, 2, 4, 5, 7, 9, 11]
+
+export function isNaturalMidi(midi: number): boolean {
+  return NATURAL_PITCH_CLASSES.includes(((midi % 12) + 12) % 12)
+}
+
+/** 刻度只展示全音，从高到低（C6 → E2） */
+export const SCALE_NATURAL_MIDIS: number[] = []
+for (let m = SCALE_MAX_MIDI; m >= SCALE_MIN_MIDI; m--) {
+  if (isNaturalMidi(m)) SCALE_NATURAL_MIDIS.push(m)
+}
+
+export const SCALE_ROW_COUNT = SCALE_NATURAL_MIDIS.length
+
+const naturalRowIndex = new Map<number, number>()
+SCALE_NATURAL_MIDIS.forEach((midi, index) => naturalRowIndex.set(midi, index))
 
 export function midiToFrequency(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12)
@@ -25,12 +38,26 @@ export function midiToNoteName(midi: number): string {
   return `${name}${octave}`
 }
 
-/** 是否为升降音（黑键），用于刻度视觉分层 */
-export function isAccidental(midi: number): boolean {
-  return [1, 3, 6, 8, 10].includes(midi % 12)
+/**
+ * 连续音高 → 行位置（小数）：全音对齐刻度行，半音在相邻全音之间按半音距离插值，
+ * 因此曲线位置与刻度始终一致，而刻度只显示全音。
+ */
+export function rowPositionForMidi(midi: number): number {
+  const clamped = Math.min(SCALE_MAX_MIDI, Math.max(SCALE_MIN_MIDI, midi))
+  let lower = Math.floor(clamped)
+  while (lower > SCALE_MIN_MIDI && !isNaturalMidi(lower)) lower--
+  const lowerIndex = naturalRowIndex.get(lower) ?? 0
+  if (lower === clamped) return lowerIndex
+
+  let upper = Math.ceil(clamped)
+  while (upper < SCALE_MAX_MIDI && !isNaturalMidi(upper)) upper++
+  if (upper === lower) return lowerIndex
+
+  const fraction = (clamped - lower) / (upper - lower)
+  return lowerIndex - fraction
 }
 
-/** 图表纵轴：MIDI → 行带中心 y 像素，支持连续值平滑映射，高音在上 */
+/** 图表纵轴：MIDI → 行带中心 y 像素，高音在上 */
 export function yPixelsForMidi(midi: number): number {
-  return (SCALE_MAX_MIDI - midi + 0.5) * SCALE_ROW_HEIGHT
+  return (rowPositionForMidi(midi) + 0.5) * SCALE_ROW_HEIGHT
 }

@@ -2,8 +2,8 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   SCALE_MAX_MIDI,
-  SCALE_MIDIS,
   SCALE_MIN_MIDI,
+  SCALE_ROW_COUNT,
   SCALE_ROW_HEIGHT,
   yPixelsForMidi,
 } from '../audio/notes'
@@ -58,10 +58,10 @@ function draw() {
   const xForTime = (t: number) => ((t - start) / WINDOW_SECONDS) * width
   const yForMidi = yPixelsForMidi
 
-  // 横网格线：每个半音行带边界一条，与两侧全部刻度对齐
+  // 横网格线：每个全音行边界一条，与两侧刻度对齐
   ctx.lineWidth = 1
-  ctx.strokeStyle = 'rgba(240, 100, 154, 0.08)'
-  for (let i = 0; i <= SCALE_MIDIS.length; i++) {
+  ctx.strokeStyle = 'rgba(240, 100, 154, 0.1)'
+  for (let i = 0; i <= SCALE_ROW_COUNT; i++) {
     const y = Math.round(i * SCALE_ROW_HEIGHT) + 0.5
     ctx.beginPath()
     ctx.moveTo(0, y)

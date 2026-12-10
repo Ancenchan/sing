@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isAccidental, midiToNoteName, SCALE_MIDIS } from '../audio/notes'
+import { midiToNoteName, SCALE_NATURAL_MIDIS } from '../audio/notes'
 
 const props = defineProps<{
   currentMidi: number | null
@@ -15,15 +15,11 @@ function isCurrent(midi: number): boolean {
 <template>
   <div class="note-scale" aria-label="音高刻度，点击播放标准音">
     <button
-      v-for="midi in SCALE_MIDIS"
+      v-for="midi in SCALE_NATURAL_MIDIS"
       :key="midi"
       type="button"
       class="note-label"
-      :class="{
-        current: isCurrent(midi),
-        playing: props.playingMidi === midi,
-        accidental: isAccidental(midi),
-      }"
+      :class="{ current: isCurrent(midi), playing: props.playingMidi === midi }"
       :title="`播放 ${midiToNoteName(midi)} 标准音`"
       @click="emit('select', midi)"
     >
