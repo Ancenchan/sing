@@ -52,10 +52,9 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, width, height)
 
-  // 横轴：30 秒固定窗口，不足 30 秒从 0 生长，超过后滚动
+  // 横轴：整段录音完整可见。不足 30 秒从 0 生长；超过 30 秒整体压缩，不再滚动裁剪
   const end = Math.max(WINDOW_SECONDS, props.durationSec)
-  const start = end - WINDOW_SECONDS
-  const xForTime = (t: number) => ((t - start) / WINDOW_SECONDS) * width
+  const xForTime = (t: number) => (t / end) * width
   const yForMidi = yPixelsForMidi
 
   // 横网格线：每个全音行边界一条，与两侧刻度对齐
@@ -73,8 +72,9 @@ function draw() {
   ctx.fillStyle = '#c9a9b6'
   ctx.font = '11px system-ui, sans-serif'
   ctx.textAlign = 'center'
-  const firstTick = Math.max(0, Math.ceil(start / 5) * 5)
-  for (let t = firstTick; t <= end; t += 5) {
+  // 时长变长后自动加大秒数刻度间隔，避免标签拥挤
+  const tickStep = [5, 10, 15, 30, 60, 120].find((s) => end / s <= 12) ?? 300
+  for (let t = 0; t <= end; t += tickStep) {
     const x = Math.round(xForTime(t)) + 0.5
     ctx.beginPath()
     ctx.moveTo(x, 0)
@@ -94,10 +94,6 @@ function draw() {
   let lastY = 0
   let hasLast = false
   for (const s of props.samples) {
-    if (s.time < start) {
-      drawing = false
-      continue
-    }
     if (s.midi === null || s.midi < SCALE_MIN_MIDI || s.midi > SCALE_MAX_MIDI) {
       drawing = false
       continue

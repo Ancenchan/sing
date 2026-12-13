@@ -17,8 +17,8 @@ interface AudioSource {
 
 const BUFFER_SIZE = 2048
 const DETECT_INTERVAL_MS = 33
-const WINDOW_SECONDS = 30
-const MAX_SAMPLES = 2200
+// 连续约 0.3 秒（9 帧）检测失败才断线，短促换气/换声不断开曲线
+const MAX_INVALID_FRAMES = 9
 
 async function createMicSource(): Promise<AudioSource> {
   if (!navigator.mediaDevices?.getUserMedia) {
@@ -87,12 +87,8 @@ export function usePitchSession() {
   })
 
   function pushSample(sample: PitchSample) {
+    // 保留整段录音：图表横轴随时长压缩，始终能看到完整曲线
     samples.push(sample)
-    if (samples.length > MAX_SAMPLES) {
-      const cutoff = sample.time - (WINDOW_SECONDS + 5)
-      const idx = samples.findIndex((p) => p.time >= cutoff)
-      if (idx > 0) samples.splice(0, idx)
-    }
     sampleVersion.value++
   }
 
@@ -120,8 +116,8 @@ export function usePitchSession() {
       pushSample({ time: elapsed, midi })
     } else {
       invalidFrames++
-      // 单帧失败保持读数不追加点；连续 2 帧无效才断线
-      if (invalidFrames >= 2) {
+      // 单帧失败保持读数不追加点；连续约 0.3 秒无效才断线，保证曲线连续
+      if (invalidFrames >= MAX_INVALID_FRAMES) {
         currentMidi.value = null
         currentFrequency.value = 0
         recentMidis = []

@@ -109,7 +109,8 @@ function onPractice() {
     onRest: (nextRoot) => {
       isResting.value = true
       nextGroupRoot.value = nextRoot
-      playingMidi.value = null
+      // 休息开始会弹下一组根音作提示，刻度上同步高亮该音
+      playingMidi.value = nextRoot
     },
     onEnd: (endedId) => {
       // 序列自然结束：仅当这仍是最新播放时才清状态
@@ -120,6 +121,16 @@ function onPractice() {
     },
   })
   activePlayId = id
+}
+
+function onRecordToggle() {
+  // 开始录音前停止所有钢琴播放（练习序列 / 标准音），录音与练习互斥
+  if (!isRecording.value) {
+    stopPlayback()
+    practicing.value = false
+    clearPracticeUI()
+  }
+  toggle()
 }
 
 const noteName = computed(() => (currentMidi.value === null ? '--' : midiToNoteName(currentMidi.value)))
@@ -184,7 +195,7 @@ const buttonText = computed(() => {
       </div>
       <div v-else class="group-rest">
         <span class="rest-dot"></span>
-        休息 2 秒… 下一组：{{ nextGroupRoot !== null ? midiToNoteName(nextGroupRoot) : '--' }}
+        根音提示 · 休息 2 秒 · 下一组：{{ nextGroupRoot !== null ? midiToNoteName(nextGroupRoot) : '--' }}
       </div>
     </section>
 
@@ -232,7 +243,7 @@ const buttonText = computed(() => {
           :class="{ recording: isRecording }"
           :disabled="state === 'requesting'"
           :aria-label="buttonText"
-          @click="toggle"
+          @click="onRecordToggle"
         >
           <svg v-if="!isRecording" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="9" y="2" width="6" height="12" rx="3" />

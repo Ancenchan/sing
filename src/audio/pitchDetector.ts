@@ -8,8 +8,8 @@ export interface PitchResult {
 
 const MIN_FREQUENCY = 80
 const MAX_FREQUENCY = 1000
-const RMS_THRESHOLD = 0.01
-const CLARITY_THRESHOLD = 0.85
+const RMS_THRESHOLD = 0.005 // 降低音量门槛，轻声也能识别
+const CLARITY_THRESHOLD = 0.8 // 降低相关度门槛，气声/假声不易断线
 const PEAK_TOLERANCE = 0.9
 
 /**
