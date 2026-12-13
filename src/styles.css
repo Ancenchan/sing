@@ -226,6 +226,78 @@ button:focus-visible {
   font-size: 14px;
 }
 
+.practice-info {
+  background: var(--card);
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  box-shadow: 0 6px 24px rgba(239, 95, 151, 0.06);
+}
+
+.practice-info-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.group-badge {
+  background: rgba(239, 95, 151, 0.12);
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.group-root {
+  color: var(--text);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.group-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.group-note-chip {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  transition: all 0.15s ease;
+}
+
+.group-note-chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  transform: scale(1.06);
+}
+
+.group-rest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 4px 0;
+}
+
+.rest-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulse 1s infinite;
+}
+
 .practice-label-text {
   color: var(--muted);
 }

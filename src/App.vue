@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { usePitchSession } from './composables/usePitchSession'
 import {
+  ARPEGGIO_INTERVALS,
   buildRootSequence,
   DEFAULT_ROOT_END,
   DEFAULT_ROOT_START,
@@ -38,9 +39,36 @@ const rootStart = ref(DEFAULT_ROOT_START) // 默认 G3
 const rootEnd = ref(DEFAULT_ROOT_END) // 默认 E4
 const practicing = ref(false)
 
+// 当前练习组的展示状态
+const currentGroupRoot = ref<number | null>(null)
+const currentGroupIndex = ref(0)
+const totalGroups = ref(0)
+const isResting = ref(false)
+const nextGroupRoot = ref<number | null>(null)
+
+// 当前组的 7 个练声音高（1358531 实际音名）
+const groupNoteNames = computed(() => {
+  if (currentGroupRoot.value === null) return [] as string[]
+  return ARPEGGIO_INTERVALS.map((offset) => midiToNoteName(currentGroupRoot.value! + offset))
+})
+
+// 该组第 index 个音是否正在演唱（用于 chip 高亮）
+function isGroupNoteActive(index: number): boolean {
+  if (currentGroupRoot.value === null || playingMidi.value === null || isResting.value) return false
+  return Math.round(playingMidi.value) === currentGroupRoot.value + ARPEGGIO_INTERVALS[index]
+}
+
+function clearPracticeUI() {
+  currentGroupRoot.value = null
+  isResting.value = false
+  nextGroupRoot.value = null
+  playingMidi.value = null
+}
+
 function onSelectNote(midi: number) {
   playError.value = ''
   practicing.value = false // 点单音打断练习序列
+  clearPracticeUI()
   try {
     const id = playNote(midi, (endedId) => {
       // 旧音结束事件不影响最新播放状态
@@ -59,7 +87,7 @@ function onPractice() {
   if (practicing.value) {
     stopPlayback()
     practicing.value = false
-    playingMidi.value = null
+    clearPracticeUI()
     return
   }
   const roots = buildRootSequence(rootStart.value, rootEnd.value)
@@ -67,20 +95,30 @@ function onPractice() {
     playError.value = '请先选择根音范围'
     return
   }
+  totalGroups.value = roots.length
   practicing.value = true
-  const id = playArpeggioSequence(
-    roots,
-    (midi) => {
+  const id = playArpeggioSequence(roots, {
+    onGroup: (root, idx) => {
+      currentGroupRoot.value = root
+      currentGroupIndex.value = idx
+      isResting.value = false
+    },
+    onNote: (midi) => {
       playingMidi.value = midi
     },
-    (endedId) => {
+    onRest: (nextRoot) => {
+      isResting.value = true
+      nextGroupRoot.value = nextRoot
+      playingMidi.value = null
+    },
+    onEnd: (endedId) => {
       // 序列自然结束：仅当这仍是最新播放时才清状态
       if (endedId === activePlayId) {
         practicing.value = false
-        playingMidi.value = null
+        clearPracticeUI()
       }
     },
-  )
+  })
   activePlayId = id
 }
 
@@ -127,6 +165,28 @@ const buttonText = computed(() => {
     </section>
 
     <StatsBar :duration-sec="durationSec" :min-midi="minMidi" :max-midi="maxMidi" />
+
+    <section v-if="practicing" class="practice-info">
+      <div class="practice-info-head">
+        <span class="group-badge">第 {{ currentGroupIndex + 1 }} / {{ totalGroups }} 组</span>
+        <span class="group-root"
+          >根音 {{ currentGroupRoot !== null ? midiToNoteName(currentGroupRoot) : '--' }}</span
+        >
+      </div>
+      <div v-if="!isResting" class="group-notes">
+        <span
+          v-for="(name, i) in groupNoteNames"
+          :key="i"
+          class="group-note-chip"
+          :class="{ active: isGroupNoteActive(i) }"
+          >{{ name }}</span
+        >
+      </div>
+      <div v-else class="group-rest">
+        <span class="rest-dot"></span>
+        休息 2 秒… 下一组：{{ nextGroupRoot !== null ? midiToNoteName(nextGroupRoot) : '--' }}
+      </div>
+    </section>
 
     <section class="practice-bar">
       <div class="root-range">

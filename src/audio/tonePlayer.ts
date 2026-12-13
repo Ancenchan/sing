@@ -142,40 +142,59 @@ export function playNote(midi: number, onEnd: (id: number) => void): number {
   return id
 }
 
+export interface ArpCallbacks {
+  /** 每组（一个根音的 1358531）开始时回调，用于展示该组练声音高 */
+  onGroup?: (root: number, groupIndex: number) => void
+  /** 每个音开始时回调，用于刻度高亮与当前音标记 */
+  onNote?: (midi: number) => void
+  /** 进入组间休息时回调（非最后一组），用于展示休息提示 */
+  onRest?: (nextRoot: number, groupIndex: number) => void
+  /** 整个序列结束时回调 */
+  onEnd?: (id: number) => void
+}
+
 /**
  * 按根音序列逐遍播放 1358531 琶音。
  * rootMidis：从起点到终点的半音根音列表，每个根音弹一遍 [1,3,5,8,5,3,1]。
- * 每音 0.5 秒，连续进行。onNote 在每个音开始时回调（用于刻度高亮），
- * onEnd 在整个序列结束时回调。返回播放编号，可被 stopPlayback 中途停止。
+ * 每音 NOTE_INTERVAL 秒，每组结束后休息 REST 秒再弹下一组（最后一组后不休息）。
+ * 所有 UI 状态由这些回调驱动，保持与音频调度同一时钟，避免脱节。
+ * 返回播放编号，可被 stopPlayback 中途停止。
  */
-export function playArpeggioSequence(
-  rootMidis: number[],
-  onNote: (midi: number) => void,
-  onEnd: (id: number) => void,
-): number {
+export function playArpeggioSequence(rootMidis: number[], cb: ArpCallbacks): number {
   const audioCtx = ensureContext()
   const id = ++playCounter
   stopPlayback()
 
-  const NOTE_INTERVAL = 0.5 // 每音间隔（秒）
-  const NOTE_DURATION = 0.95 // 每个音的衰减尾长
+  const NOTE_INTERVAL = 0.7 // 每音间隔（秒）
+  const NOTE_DURATION = 1.1 // 每个音的衰减尾长，允许自然延音重叠
+  const REST = 2.0 // 组间休息（秒）
   const START_DELAY = 0.06
   const baseNow = audioCtx.currentTime
-  const t0 = baseNow + START_DELAY
 
-  let noteIndex = 0
-  for (const root of rootMidis) {
-    for (const offset of ARPEGGIO_INTERVALS) {
+  let groupStart = baseNow + START_DELAY
+  rootMidis.forEach((root, groupIndex) => {
+    // 组开始回调：展示该组根音与练声音高
+    pushTimer(window.setTimeout(() => cb.onGroup?.(root, groupIndex), (groupStart - baseNow) * 1000))
+
+    ARPEGGIO_INTERVALS.forEach((offset, noteIndex) => {
       const midi = root + offset
-      const startAt = t0 + noteIndex * NOTE_INTERVAL
+      const startAt = groupStart + noteIndex * NOTE_INTERVAL
       schedulePianoNote(midi, startAt, NOTE_DURATION)
-      const delayMs = (startAt - baseNow) * 1000
-      pushTimer(window.setTimeout(() => onNote(midi), delayMs))
-      noteIndex++
-    }
-  }
+      pushTimer(window.setTimeout(() => cb.onNote?.(midi), (startAt - baseNow) * 1000))
+    })
 
-  const totalMs = (t0 - baseNow + noteIndex * NOTE_INTERVAL) * 1000 + 80
-  pushTimer(window.setTimeout(() => onEnd(id), totalMs))
+    const groupEnd = groupStart + ARPEGGIO_INTERVALS.length * NOTE_INTERVAL
+    const isLast = groupIndex === rootMidis.length - 1
+    if (!isLast) {
+      const nextRoot = rootMidis[groupIndex + 1]
+      pushTimer(window.setTimeout(() => cb.onRest?.(nextRoot, groupIndex), (groupEnd - baseNow) * 1000))
+      groupStart = groupEnd + REST
+    } else {
+      groupStart = groupEnd
+    }
+  })
+
+  const totalMs = (groupStart - baseNow) * 1000 + 120
+  pushTimer(window.setTimeout(() => cb.onEnd?.(id), totalMs))
   return id
 }
