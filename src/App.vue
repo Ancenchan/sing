@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { usePitchSession } from './composables/usePitchSession'
-import { midiToNoteName, PRACTICE_ROOT_MIDIS } from './audio/notes'
-import { playNote, playArpeggio, stopPlayback } from './audio/tonePlayer'
+import {
+  buildRootSequence,
+  DEFAULT_ROOT_END,
+  DEFAULT_ROOT_START,
+  midiToNoteName,
+  PRACTICE_ROOT_MIDIS,
+} from './audio/notes'
+import { playNote, playArpeggioSequence, stopPlayback } from './audio/tonePlayer'
 import PitchChart from './components/PitchChart.vue'
 import NoteScale from './components/NoteScale.vue'
 import StatsBar from './components/StatsBar.vue'
@@ -27,7 +33,9 @@ const playingMidi = ref<number | null>(null)
 const playError = ref('')
 let activePlayId = 0
 
-const practiceRoot = ref(PRACTICE_ROOT_MIDIS[0]) // 默认根音 G3
+// 根音起止：从起点到终点每个半音各弹一遍 1358531
+const rootStart = ref(DEFAULT_ROOT_START) // 默认 G3
+const rootEnd = ref(DEFAULT_ROOT_END) // 默认 E4
 const practicing = ref(false)
 
 function onSelectNote(midi: number) {
@@ -54,9 +62,14 @@ function onPractice() {
     playingMidi.value = null
     return
   }
+  const roots = buildRootSequence(rootStart.value, rootEnd.value)
+  if (roots.length === 0) {
+    playError.value = '请先选择根音范围'
+    return
+  }
   practicing.value = true
-  const id = playArpeggio(
-    practiceRoot.value,
+  const id = playArpeggioSequence(
+    roots,
     (midi) => {
       playingMidi.value = midi
     },
@@ -116,12 +129,21 @@ const buttonText = computed(() => {
     <StatsBar :duration-sec="durationSec" :min-midi="minMidi" :max-midi="maxMidi" />
 
     <section class="practice-bar">
-      <label class="practice-label">
-        <span class="practice-label-text">根音</span>
-        <select v-model.number="practiceRoot" :disabled="practicing || isRecording" class="root-select">
-          <option v-for="m in PRACTICE_ROOT_MIDIS" :key="m" :value="m">{{ midiToNoteName(m) }}</option>
-        </select>
-      </label>
+      <div class="root-range">
+        <label class="practice-label">
+          <span class="practice-label-text">起</span>
+          <select v-model.number="rootStart" :disabled="practicing || isRecording" class="root-select">
+            <option v-for="m in PRACTICE_ROOT_MIDIS" :key="m" :value="m">{{ midiToNoteName(m) }}</option>
+          </select>
+        </label>
+        <span class="range-sep">→</span>
+        <label class="practice-label">
+          <span class="practice-label-text">止</span>
+          <select v-model.number="rootEnd" :disabled="practicing || isRecording" class="root-select">
+            <option v-for="m in PRACTICE_ROOT_MIDIS" :key="m" :value="m">{{ midiToNoteName(m) }}</option>
+          </select>
+        </label>
+      </div>
       <button
         type="button"
         class="practice-button"

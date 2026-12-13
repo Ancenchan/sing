@@ -215,6 +215,17 @@ button:focus-visible {
   font-size: 13px;
 }
 
+.root-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.range-sep {
+  color: var(--muted);
+  font-size: 14px;
+}
+
 .practice-label-text {
   color: var(--muted);
 }
