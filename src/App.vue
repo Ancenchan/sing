@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { usePitchSession } from './composables/usePitchSession'
-import { midiToNoteName } from './audio/notes'
-import { playNote } from './audio/tonePlayer'
+import { midiToNoteName, PRACTICE_ROOT_MIDIS } from './audio/notes'
+import { playNote, playArpeggio, stopPlayback } from './audio/tonePlayer'
 import PitchChart from './components/PitchChart.vue'
 import NoteScale from './components/NoteScale.vue'
 import StatsBar from './components/StatsBar.vue'
@@ -27,8 +27,12 @@ const playingMidi = ref<number | null>(null)
 const playError = ref('')
 let activePlayId = 0
 
+const practiceRoot = ref(PRACTICE_ROOT_MIDIS[0]) // 默认根音 G3
+const practicing = ref(false)
+
 function onSelectNote(midi: number) {
   playError.value = ''
+  practicing.value = false // 点单音打断练习序列
   try {
     const id = playNote(midi, (endedId) => {
       // 旧音结束事件不影响最新播放状态
@@ -40,6 +44,31 @@ function onSelectNote(midi: number) {
     playingMidi.value = null
     playError.value = '音频播放失败，请再点击一次'
   }
+}
+
+function onPractice() {
+  playError.value = ''
+  if (practicing.value) {
+    stopPlayback()
+    practicing.value = false
+    playingMidi.value = null
+    return
+  }
+  practicing.value = true
+  const id = playArpeggio(
+    practiceRoot.value,
+    (midi) => {
+      playingMidi.value = midi
+    },
+    (endedId) => {
+      // 序列自然结束：仅当这仍是最新播放时才清状态
+      if (endedId === activePlayId) {
+        practicing.value = false
+        playingMidi.value = null
+      }
+    },
+  )
+  activePlayId = id
 }
 
 const noteName = computed(() => (currentMidi.value === null ? '--' : midiToNoteName(currentMidi.value)))
@@ -85,6 +114,26 @@ const buttonText = computed(() => {
     </section>
 
     <StatsBar :duration-sec="durationSec" :min-midi="minMidi" :max-midi="maxMidi" />
+
+    <section class="practice-bar">
+      <label class="practice-label">
+        <span class="practice-label-text">根音</span>
+        <select v-model.number="practiceRoot" :disabled="practicing || isRecording" class="root-select">
+          <option v-for="m in PRACTICE_ROOT_MIDIS" :key="m" :value="m">{{ midiToNoteName(m) }}</option>
+        </select>
+      </label>
+      <button
+        type="button"
+        class="practice-button"
+        :class="{ active: practicing }"
+        :disabled="isRecording"
+        @click="onPractice"
+      >
+        <svg v-if="!practicing" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+        <svg v-else viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1.5" /></svg>
+        {{ practicing ? '停止练习' : '真假音练习' }}
+      </button>
+    </section>
 
     <div class="controls">
       <button type="button" class="reset-button" @click="reset">

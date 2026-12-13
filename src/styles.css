@@ -197,6 +197,85 @@ button:focus-visible {
   box-shadow: 0 6px 24px rgba(239, 95, 151, 0.06);
 }
 
+/* 真假音练习条：根音选择 + 练习按钮 */
+.practice-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--card);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: 0 6px 24px rgba(239, 95, 151, 0.06);
+}
+
+.practice-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.practice-label-text {
+  color: var(--muted);
+}
+
+.root-select {
+  background-color: var(--card-hover);
+  background-image: url("data:image/svg+xml;charset=utf-8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ef5f97' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 28px 6px 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.root-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.root-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.practice-button {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 9px 18px;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(239, 95, 151, 0.3);
+  transition: transform 0.1s;
+}
+
+.practice-button:active {
+  transform: scale(0.96);
+}
+
+.practice-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.practice-button.active {
+  background: var(--accent-deep);
+}
+
 .stat {
   flex: 1;
   display: flex;

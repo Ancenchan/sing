@@ -61,3 +61,13 @@ export function rowPositionForMidi(midi: number): number {
 export function yPixelsForMidi(midi: number): number {
   return (rowPositionForMidi(midi) + 0.5) * SCALE_ROW_HEIGHT
 }
+
+/** 真假音练习：根音「1」可选范围 G3 → D4（含半音），共 8 个 */
+export const PRACTICE_ROOT_MIN_MIDI = 55 // G3
+export const PRACTICE_ROOT_MAX_MIDI = 62 // D4
+export const PRACTICE_ROOT_MIDIS: number[] = []
+for (let m = PRACTICE_ROOT_MIN_MIDI; m <= PRACTICE_ROOT_MAX_MIDI; m++) PRACTICE_ROOT_MIDIS.push(m)
+
+/** 1358531 琶音音程偏移（半音）：根音、大三度、纯五度、八度、纯五度、大三度、根音 */
+export const ARPEGGIO_INTERVALS = [0, 4, 7, 12, 7, 4, 0] as const
+
