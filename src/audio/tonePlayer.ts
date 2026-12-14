@@ -159,8 +159,8 @@ export interface ArpCallbacks {
  * 按根音序列逐遍播放 1358531 琶音。
  * rootMidis：从起点到终点的半音根音列表，每个根音弹一遍 [1,3,5,8,5,3,1]。
  * 每音 NOTE_INTERVAL 秒；组间衔接（最后一组后不休息）：
- * 最后一个音结束后静默 REST_BEFORE_CUE 秒 → 弹下一组根音（"噔"）预告新调
- * → 再静默 REST_AFTER_CUE 秒 → 进入下一组。提示音只响一下，不覆盖整个休息。
+ * 最后一个音结束后静默 0.7 秒 → 弹下一组根音（"噔"）预告新调
+ * → 再静默 0.7 秒 → 进入下一组。停顿时长与音符间隔一致，听感自然。
  * 所有 UI 状态由这些回调驱动，保持与音频调度同一时钟，避免脱节。
  * 返回播放编号，可被 stopPlayback 中途停止。
  */
@@ -171,9 +171,9 @@ export function playArpeggioSequence(rootMidis: number[], cb: ArpCallbacks): num
 
   const NOTE_INTERVAL = 0.7 // 每音间隔（秒）
   const NOTE_DURATION = 1.1 // 每个音的衰减尾长，允许自然延音重叠
-  const REST_BEFORE_CUE = 1.5 // 组内最后一个音结束后，静默 1.5 秒
-  const REST_AFTER_CUE = 1.5 // 根音提示后再静默 1.5 秒，进入下一组
-  const CUE_DURATION = 1.3 // 根音提示"噔"的衰减尾长，在第二段静默内自然收尾
+  const REST_BEFORE_CUE = 0.7 // 组内最后一个音结束后，静默 0.7 秒（与音符间隔一致）
+  const REST_AFTER_CUE = 0.7 // 根音提示后再静默 0.7 秒，进入下一组
+  const CUE_DURATION = 0.7 // 根音提示"噔"的衰减尾长，正好在下一组开始前收尾
   const START_DELAY = 0.06
   const baseNow = audioCtx.currentTime
 
@@ -193,7 +193,7 @@ export function playArpeggioSequence(rootMidis: number[], cb: ArpCallbacks): num
     const isLast = groupIndex === rootMidis.length - 1
     if (!isLast) {
       const nextRoot = rootMidis[groupIndex + 1]
-      // 组间衔接：静默 1.5 秒 → 下一组根音"噔" → 再静默 1.5 秒 → 下一组
+      // 组间衔接：静默 0.7 秒 → 下一组根音"噔" → 再静默 0.7 秒 → 下一组
       const cueAt = groupEnd + REST_BEFORE_CUE
       pushTimer(window.setTimeout(() => cb.onRest?.(nextRoot, groupIndex), (groupEnd - baseNow) * 1000))
       schedulePianoNote(nextRoot, cueAt, CUE_DURATION)

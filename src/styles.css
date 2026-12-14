@@ -25,6 +25,7 @@ body {
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   -webkit-font-smoothing: antialiased;
+  overflow: hidden; /* 页面本身不滚动，滚动交给图表内部 */
 }
 
 button {
@@ -39,17 +40,19 @@ button:focus-visible {
 }
 
 #app {
-  min-height: 100dvh;
+  height: 100dvh;
 }
 
+/* 一屏布局：整页固定在视口高度内，图表占满剩余空间 */
 .app {
   max-width: 560px;
-  min-height: 100dvh;
+  height: 100dvh;
   margin: 0 auto;
-  padding: 0 14px;
+  padding: 0 12px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
+  overflow: hidden;
 }
 
 /* 吸顶读数区：滚动查看全音阶曲线时，当前音名始终可见 */
@@ -59,12 +62,13 @@ button:focus-visible {
   z-index: 10;
   background: var(--bg);
   text-align: center;
-  margin: 0 -14px;
-  padding: 18px 14px 10px;
+  margin: 0 -12px;
+  padding: 10px 12px 2px;
+  flex-shrink: 0;
 }
 
 .note-name {
-  font-size: 52px;
+  font-size: 40px;
   font-weight: 700;
   color: var(--accent);
   line-height: 1.1;
@@ -77,8 +81,8 @@ button:focus-visible {
   justify-content: center;
   gap: 6px;
   color: var(--muted);
-  font-size: 13px;
-  margin-top: 6px;
+  font-size: 12px;
+  margin-top: 3px;
 }
 
 .status-dot {
@@ -115,13 +119,31 @@ button:focus-visible {
 
 .chart-card {
   background: var(--card);
-  border-radius: 20px;
-  padding: 12px 10px 10px;
+  border-radius: 18px;
+  padding: 8px 8px 6px;
   box-shadow: 0 6px 24px rgba(239, 95, 151, 0.08);
+  flex: 1;
+  min-height: 0; /* 允许收缩，图表内部自行滚动 */
+  display: flex;
+  flex-direction: column;
 }
 
-/* 高度由刻度内容撑开：45 个半音 × 22px = 990px */
+/* 可滚动视口：手机上一屏放不下整个音域时，在卡片内滚动 */
 .chart-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.chart-body::-webkit-scrollbar {
+  display: none;
+}
+
+/* 完整音域内容：左右刻度 + 曲线，高度等于全部刻度行之和 */
+.chart-inner {
   display: flex;
   gap: 4px;
 }
@@ -135,6 +157,7 @@ button:focus-visible {
 
 .note-label {
   height: 24px; /* 与 notes.ts 的 SCALE_ROW_HEIGHT 对应 */
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -184,28 +207,31 @@ button:focus-visible {
 
 .chart-footer {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 10px;
   text-align: center;
-  padding-top: 10px;
+  padding-top: 6px;
+  flex-shrink: 0;
 }
 
 .stats-bar {
   display: flex;
   background: var(--card);
-  border-radius: 16px;
-  padding: 14px 0;
+  border-radius: 14px;
+  padding: 8px 0;
   box-shadow: 0 6px 24px rgba(239, 95, 151, 0.06);
+  flex-shrink: 0;
 }
 
 /* 真假音练习条：根音选择 + 练习按钮 */
 .practice-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   background: var(--card);
-  border-radius: 16px;
-  padding: 12px 14px;
+  border-radius: 14px;
+  padding: 8px 12px;
   box-shadow: 0 6px 24px rgba(239, 95, 151, 0.06);
+  flex-shrink: 0;
 }
 
 .practice-label {
@@ -228,17 +254,17 @@ button:focus-visible {
 
 .practice-info {
   background: var(--card);
-  border-radius: 16px;
-  padding: 14px 16px;
-  margin-bottom: 12px;
+  border-radius: 14px;
+  padding: 10px 12px;
   box-shadow: 0 6px 24px rgba(239, 95, 151, 0.06);
+  flex-shrink: 0;
 }
 
 .practice-info-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .group-badge {
@@ -259,16 +285,16 @@ button:focus-visible {
 .group-notes {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
 
 .group-note-chip {
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid #f6dbe6;
   color: var(--text);
-  border-radius: 10px;
-  padding: 6px 10px;
-  font-size: 13px;
+  border-radius: 9px;
+  padding: 4px 8px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   transition: all 0.15s ease;
 }
@@ -306,11 +332,11 @@ button:focus-visible {
   background-color: var(--card-hover);
   background-image: url("data:image/svg+xml;charset=utf-8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ef5f97' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
   background-repeat: no-repeat;
-  background-position: right 8px center;
+  background-position: right 6px center;
   border: 1px solid transparent;
   border-radius: 8px;
-  padding: 6px 28px 6px 10px;
-  font-size: 14px;
+  padding: 5px 24px 5px 8px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
@@ -333,14 +359,15 @@ button:focus-visible {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   background: var(--accent);
   color: #fff;
   border: none;
   border-radius: 999px;
-  padding: 9px 18px;
-  font-size: 14px;
+  padding: 8px 14px;
+  font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
   box-shadow: 0 4px 14px rgba(239, 95, 151, 0.3);
   transition: transform 0.1s;
 }
@@ -364,7 +391,7 @@ button:focus-visible {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -373,18 +400,18 @@ button:focus-visible {
 }
 
 .stat-label {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--muted);
 }
 
 .stat-value {
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-/* 吸底控制区：任意滚动位置都能停止录音或重置 */
+/* 吸底控制区：不随图表滚动，始终停留在一屏底部 */
 .controls {
   position: sticky;
   bottom: 0;
@@ -393,8 +420,9 @@ button:focus-visible {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  margin: auto -14px 0;
-  padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+  margin: 0 -12px;
+  padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+  flex-shrink: 0;
 }
 
 .reset-button {
@@ -419,12 +447,12 @@ button:focus-visible {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .record-button {
-  width: 72px;
-  height: 72px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
   border: none;
   background: var(--accent);
@@ -456,23 +484,67 @@ button:focus-visible {
 }
 
 .record-label {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--muted);
 }
 
+/* 桌面等大屏：空间充裕，放大读数与按钮 */
 @media (min-width: 640px) {
   .app {
     max-width: 640px;
+    gap: 14px;
   }
 
   .note-name {
-    font-size: 60px;
+    font-size: 56px;
+  }
+
+  .current-pitch {
+    padding: 16px 12px 6px;
+  }
+
+  .record-button {
+    width: 74px;
+    height: 74px;
+  }
+
+  .stats-bar {
+    padding: 12px 0;
+  }
+
+  .practice-bar {
+    padding: 12px 14px;
+  }
+
+  .practice-button {
+    padding: 9px 18px;
+    font-size: 14px;
+  }
+}
+
+/* 矮屏（iPhone SE 横竖或小窗）：进一步压缩固定区域，把高度留给曲线 */
+@media (max-height: 620px) {
+  .note-name {
+    font-size: 32px;
+  }
+
+  .chart-footer {
+    display: none;
+  }
+
+  .record-button {
+    width: 52px;
+    height: 52px;
+  }
+
+  .app {
+    gap: 8px;
   }
 }
 
 @media (max-width: 360px) {
   .stat-value {
-    font-size: 15px;
+    font-size: 14px;
   }
 
   .note-scale {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { usePitchSession } from './composables/usePitchSession'
 import {
   ARPEGGIO_INTERVALS,
@@ -8,6 +8,9 @@ import {
   DEFAULT_ROOT_START,
   midiToNoteName,
   PRACTICE_ROOT_MIDIS,
+  rowPositionForMidi,
+  SCALE_ROW_COUNT,
+  SCALE_ROW_HEIGHT,
 } from './audio/notes'
 import { playNote, playArpeggioSequence, stopPlayback } from './audio/tonePlayer'
 import PitchChart from './components/PitchChart.vue'
@@ -137,6 +140,29 @@ function onRecordToggle() {
 }
 
 const noteName = computed(() => (currentMidi.value === null ? '--' : midiToNoteName(currentMidi.value)))
+
+// 音域刻度完整高度：手机上可视区装不下时在图表内部滚动，页面本身不滚动
+const chartInnerHeight = `${SCALE_ROW_COUNT * SCALE_ROW_HEIGHT}px`
+const chartScroll = ref<HTMLDivElement | null>(null)
+
+// 视野跟随：当前音（或正在播放的参考音）移出可视区中部时，把它滚动到中间
+watch([currentMidi, playingMidi], () => {
+  const box = chartScroll.value
+  if (!box) return
+  const midi = currentMidi.value ?? playingMidi.value
+  if (midi === null) return
+  const y = (rowPositionForMidi(midi) + 0.5) * SCALE_ROW_HEIGHT
+  const padding = box.clientHeight * 0.2
+  if (y < box.scrollTop + padding || y > box.scrollTop + box.clientHeight - padding) {
+    box.scrollTop = y - box.clientHeight / 2
+  }
+})
+
+// 初始定位到音域中部（约 C4），避免一进来停在高音区
+onMounted(() => {
+  const box = chartScroll.value
+  if (box) box.scrollTop = (box.scrollHeight - box.clientHeight) / 2
+})
 const buttonText = computed(() => {
   switch (state.value) {
     case 'recording':
@@ -165,15 +191,17 @@ const buttonText = computed(() => {
     <p v-if="playError" class="error-text">{{ playError }}</p>
 
     <section class="chart-card">
-      <div class="chart-body">
-        <NoteScale :current-midi="currentMidi" :playing-midi="playingMidi" @select="onSelectNote" />
-        <PitchChart
-          :samples="samples"
-          :sample-version="sampleVersion"
-          :duration-sec="durationSec"
-          :recording="isRecording"
-        />
-        <NoteScale :current-midi="currentMidi" :playing-midi="playingMidi" @select="onSelectNote" />
+      <div ref="chartScroll" class="chart-body">
+        <div class="chart-inner" :style="{ height: chartInnerHeight }">
+          <NoteScale :current-midi="currentMidi" :playing-midi="playingMidi" @select="onSelectNote" />
+          <PitchChart
+            :samples="samples"
+            :sample-version="sampleVersion"
+            :duration-sec="durationSec"
+            :recording="isRecording"
+          />
+          <NoteScale :current-midi="currentMidi" :playing-midi="playingMidi" @select="onSelectNote" />
+        </div>
       </div>
       <div class="chart-footer">A4 = 440 Hz · 仅本机分析 · 点击两侧音名可听标准音</div>
     </section>
@@ -198,7 +226,7 @@ const buttonText = computed(() => {
       </div>
       <div v-else class="group-rest">
         <span class="rest-dot"></span>
-        休息 3 秒（含根音提示）· 下一组：{{ nextGroupRoot !== null ? midiToNoteName(nextGroupRoot) : '--' }}
+        休息 1.4 秒（含根音提示）· 下一组：{{ nextGroupRoot !== null ? midiToNoteName(nextGroupRoot) : '--' }}
       </div>
     </section>
 
