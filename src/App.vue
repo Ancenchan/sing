@@ -226,7 +226,7 @@ const buttonText = computed(() => {
       </div>
       <div v-else class="group-rest">
         <span class="rest-dot"></span>
-        休息 1.4 秒（含根音提示）· 下一组：{{ nextGroupRoot !== null ? midiToNoteName(nextGroupRoot) : '--' }}
+        休息 2 秒（含根音提示）· 下一组：{{ nextGroupRoot !== null ? midiToNoteName(nextGroupRoot) : '--' }}
       </div>
     </section>
 
