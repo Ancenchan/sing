@@ -19,6 +19,8 @@ const BUFFER_SIZE = 2048
 const DETECT_INTERVAL_MS = 33
 // 连续约 0.3 秒（9 帧）检测失败才断线，短促换气/换声不断开曲线
 const MAX_INVALID_FRAMES = 9
+const WINDOW_SECONDS = 15 // 与图表一致的滚动窗口时长
+const MAX_SAMPLES = 1200
 
 async function createMicSource(): Promise<AudioSource> {
   if (!navigator.mediaDevices?.getUserMedia) {
@@ -87,8 +89,13 @@ export function usePitchSession() {
   })
 
   function pushSample(sample: PitchSample) {
-    // 保留整段录音：图表横轴随时长压缩，始终能看到完整曲线
     samples.push(sample)
+    // 滚动窗口：超量后裁剪掉窗口之前的旧数据，避免无限增长
+    if (samples.length > MAX_SAMPLES) {
+      const cutoff = sample.time - (WINDOW_SECONDS + 5)
+      const idx = samples.findIndex((p) => p.time >= cutoff)
+      if (idx > 0) samples.splice(0, idx)
+    }
     sampleVersion.value++
   }
 
