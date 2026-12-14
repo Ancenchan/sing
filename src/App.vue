@@ -109,7 +109,10 @@ function onPractice() {
     onRest: (nextRoot) => {
       isResting.value = true
       nextGroupRoot.value = nextRoot
-      // 休息开始会弹下一组根音作提示，刻度上同步高亮该音
+      playingMidi.value = null // 第一段静默：无高亮
+    },
+    onCue: (nextRoot) => {
+      // 根音提示"噔"响起，刻度上高亮下一组根音
       playingMidi.value = nextRoot
     },
     onEnd: (endedId) => {
@@ -195,7 +198,7 @@ const buttonText = computed(() => {
       </div>
       <div v-else class="group-rest">
         <span class="rest-dot"></span>
-        根音提示 · 休息 2 秒 · 下一组：{{ nextGroupRoot !== null ? midiToNoteName(nextGroupRoot) : '--' }}
+        休息 3 秒（含根音提示）· 下一组：{{ nextGroupRoot !== null ? midiToNoteName(nextGroupRoot) : '--' }}
       </div>
     </section>
 

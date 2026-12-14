@@ -147,8 +147,10 @@ export interface ArpCallbacks {
   onGroup?: (root: number, groupIndex: number) => void
   /** 每个音开始时回调，用于刻度高亮与当前音标记 */
   onNote?: (midi: number) => void
-  /** 进入组间休息时回调（非最后一组，同时响起下一组根音提示），用于展示休息提示 */
+  /** 进入组间休息时回调（非最后一组），用于展示休息提示 */
   onRest?: (nextRoot: number, groupIndex: number) => void
+  /** 休息中段根音提示音（"噔"）响起时回调，用于刻度高亮 */
+  onCue?: (nextRoot: number, groupIndex: number) => void
   /** 整个序列结束时回调 */
   onEnd?: (id: number) => void
 }
@@ -156,8 +158,9 @@ export interface ArpCallbacks {
 /**
  * 按根音序列逐遍播放 1358531 琶音。
  * rootMidis：从起点到终点的半音根音列表，每个根音弹一遍 [1,3,5,8,5,3,1]。
- * 每音 NOTE_INTERVAL 秒；每组结束后休息 REST 秒再弹下一组（最后一组后不休息）。
- * 休息开始时弹一个下一组根音的钢琴音（"噔"）作为组间衔接，向演唱者预告新调。
+ * 每音 NOTE_INTERVAL 秒；组间衔接（最后一组后不休息）：
+ * 最后一个音结束后静默 REST_BEFORE_CUE 秒 → 弹下一组根音（"噔"）预告新调
+ * → 再静默 REST_AFTER_CUE 秒 → 进入下一组。提示音只响一下，不覆盖整个休息。
  * 所有 UI 状态由这些回调驱动，保持与音频调度同一时钟，避免脱节。
  * 返回播放编号，可被 stopPlayback 中途停止。
  */
@@ -168,7 +171,9 @@ export function playArpeggioSequence(rootMidis: number[], cb: ArpCallbacks): num
 
   const NOTE_INTERVAL = 0.7 // 每音间隔（秒）
   const NOTE_DURATION = 1.1 // 每个音的衰减尾长，允许自然延音重叠
-  const REST = 2.0 // 组间休息（秒）
+  const REST_BEFORE_CUE = 1.5 // 组内最后一个音结束后，静默 1.5 秒
+  const REST_AFTER_CUE = 1.5 // 根音提示后再静默 1.5 秒，进入下一组
+  const CUE_DURATION = 1.3 // 根音提示"噔"的衰减尾长，在第二段静默内自然收尾
   const START_DELAY = 0.06
   const baseNow = audioCtx.currentTime
 
@@ -188,10 +193,12 @@ export function playArpeggioSequence(rootMidis: number[], cb: ArpCallbacks): num
     const isLast = groupIndex === rootMidis.length - 1
     if (!isLast) {
       const nextRoot = rootMidis[groupIndex + 1]
-      // 组间衔接：休息一开始弹下一组的根音，余音覆盖整个休息
-      schedulePianoNote(nextRoot, groupEnd, REST - 0.2)
+      // 组间衔接：静默 1.5 秒 → 下一组根音"噔" → 再静默 1.5 秒 → 下一组
+      const cueAt = groupEnd + REST_BEFORE_CUE
       pushTimer(window.setTimeout(() => cb.onRest?.(nextRoot, groupIndex), (groupEnd - baseNow) * 1000))
-      groupStart = groupEnd + REST
+      schedulePianoNote(nextRoot, cueAt, CUE_DURATION)
+      pushTimer(window.setTimeout(() => cb.onCue?.(nextRoot, groupIndex), (cueAt - baseNow) * 1000))
+      groupStart = cueAt + REST_AFTER_CUE
     } else {
       groupStart = groupEnd
     }
