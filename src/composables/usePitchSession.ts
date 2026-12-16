@@ -1,5 +1,6 @@
 import { computed, onUnmounted, ref } from 'vue'
 import { detectPitch } from '../audio/pitchDetector'
+import { getSharedContext } from '../audio/tonePlayer'
 import { midiToFrequency, midiToNoteName } from '../audio/notes'
 
 export interface PitchSample {
@@ -26,22 +27,30 @@ async function createMicSource(): Promise<AudioSource> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('UNSUPPORTED')
   }
+  // 关闭回声消除与降噪：这两项会强制系统进入语音/通话音频会话，把同页其它
+  // AudioContext 的播放（钢琴参考音）duck 压低，且会削弱清唱基频、不利于音高检测。
   const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true },
+    audio: { echoCancellation: false, noiseSuppression: false },
   })
-  const ctx = new AudioContext()
+  // 复用钢琴播放的同一个 AudioContext。此前录音每次 new 一个独立上下文并 close，
+  // 移动端反复「练声→录音→练声」会残留录音态音频会话，导致之后钢琴声变小。
+  const ctx = getSharedContext()
   await ctx.resume()
   const analyser = ctx.createAnalyser()
   analyser.fftSize = BUFFER_SIZE
-  ctx.createMediaStreamSource(stream).connect(analyser)
+  const micInput = ctx.createMediaStreamSource(stream)
+  micInput.connect(analyser)
   return {
     sampleRate: ctx.sampleRate,
     fill(target) {
       analyser.getFloatTimeDomainData(target)
     },
-    async close() {
+    close() {
+      // 麦克风只连到 analyser（无耳返），断开即可；共享 ctx 不能关闭，
+      // 否则下一次练声的钢琴播放会因上下文已关闭而失声。
+      micInput.disconnect()
+      analyser.disconnect()
       stream.getTracks().forEach((t) => t.stop())
-      await ctx.close()
     },
   }
 }

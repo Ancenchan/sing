@@ -52,6 +52,15 @@ function ensureContext(): AudioContext {
   return ctx
 }
 
+/**
+ * 供录音等其它音频功能复用同一个 AudioContext。
+ * 多个 AudioContext 并存会触发移动端系统的音频会话切换，把钢琴参考音 duck 压低，
+ * 因此全应用共用这一份上下文。
+ */
+export function getSharedContext(): AudioContext {
+  return ensureContext()
+}
+
 /** 停止当前所有发声（单音 / 琶音序列），并取消挂起的回调定时器。 */
 export function stopPlayback() {
   const audioCtx = ctx
