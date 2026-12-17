@@ -1,4 +1,4 @@
-import { frequencyToMidi } from './notes.ts'
+import { DETECT_MAX_FREQUENCY, frequencyToMidi } from './notes.ts'
 
 export interface PitchResult {
   frequency: number
@@ -7,7 +7,7 @@ export interface PitchResult {
 }
 
 const MIN_FREQUENCY = 80
-const MAX_FREQUENCY = 1000
+const MAX_FREQUENCY = DETECT_MAX_FREQUENCY // 由刻度上限派生，当前约 2220 Hz（C7 以上一个半音）
 const RMS_THRESHOLD = 0.005 // 降低音量门槛，轻声也能识别
 const CLARITY_THRESHOLD = 0.8 // 降低相关度门槛，气声/假声不易断线
 const PEAK_TOLERANCE = 0.9

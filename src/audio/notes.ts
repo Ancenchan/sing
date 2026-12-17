@@ -1,7 +1,7 @@
 export const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const
 
 export const SCALE_MIN_MIDI = 40 // E2
-export const SCALE_MAX_MIDI = 84 // C6
+export const SCALE_MAX_MIDI = 96 // C7（约 2093 Hz），覆盖假声/高音区
 
 /** 刻度行高（px），需与 styles.css 中 .note-label 的高度一致 */
 export const SCALE_ROW_HEIGHT = 24
@@ -12,7 +12,7 @@ export function isNaturalMidi(midi: number): boolean {
   return NATURAL_PITCH_CLASSES.includes(((midi % 12) + 12) % 12)
 }
 
-/** 刻度只展示全音，从高到低（C6 → E2） */
+/** 刻度只展示全音，从高到低（C7 → E2） */
 export const SCALE_NATURAL_MIDIS: number[] = []
 for (let m = SCALE_MAX_MIDI; m >= SCALE_MIN_MIDI; m--) {
   if (isNaturalMidi(m)) SCALE_NATURAL_MIDIS.push(m)
@@ -30,6 +30,12 @@ export function midiToFrequency(midi: number): number {
 export function frequencyToMidi(frequency: number): number {
   return 69 + 12 * Math.log2(frequency / 440)
 }
+
+/**
+ * 音高识别的频率上限，由刻度上限派生并留一个半音余量，
+ * 避免「刻度能显示、检测却到不了」的错配（此前上限卡在 1000 Hz 导致只能识别到 B5）。
+ */
+export const DETECT_MAX_FREQUENCY = midiToFrequency(SCALE_MAX_MIDI + 1)
 
 export function midiToNoteName(midi: number): string {
   const rounded = Math.round(midi)
