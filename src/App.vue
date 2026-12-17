@@ -27,10 +27,12 @@ const {
   maxMidi,
   samples,
   sampleVersion,
+  wavBlob,
   isRecording,
   statusText,
   reset,
   toggle,
+  downloadWav,
 } = usePitchSession()
 
 const playingMidi = ref<number | null>(null)
@@ -285,7 +287,20 @@ const buttonText = computed(() => {
         </button>
         <span class="record-label">{{ buttonText }}</span>
       </div>
-      <div></div>
+      <button
+        v-if="wavBlob && state === 'stopped'"
+        type="button"
+        class="download-button"
+        @click="downloadWav"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v12" />
+          <polyline points="7 10 12 15 17 10" />
+          <path d="M5 21h14" />
+        </svg>
+        下载录音
+      </button>
+      <div v-else></div>
     </div>
   </div>
 </template>

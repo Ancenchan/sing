@@ -14,6 +14,41 @@ interface AudioSource {
   sampleRate: number
   fill(target: Float32Array, nowSeconds: number): void
   close(): void | Promise<void>
+  /** 导出本次录音为 WAV Blob；不支持录制的音源（如 demo）返回 null */
+  exportWav(): Blob | null
+}
+
+/** 把分块采集到的单声道 Float32 PCM 编码成 16-bit WAV。 */
+function encodeWav(chunks: Float32Array[], sampleRate: number): Blob {
+  const totalSamples = chunks.reduce((n, c) => n + c.length, 0)
+  const dataBytes = totalSamples * 2 // 16-bit mono
+  const buffer = new ArrayBuffer(44 + dataBytes)
+  const view = new DataView(buffer)
+  const writeStr = (offset: number, s: string) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i))
+  }
+  writeStr(0, 'RIFF')
+  view.setUint32(4, 36 + dataBytes, true)
+  writeStr(8, 'WAVE')
+  writeStr(12, 'fmt ')
+  view.setUint32(16, 16, true) // fmt chunk 长度
+  view.setUint16(20, 1, true) // PCM 格式
+  view.setUint16(22, 1, true) // 单声道
+  view.setUint32(24, sampleRate, true)
+  view.setUint32(28, sampleRate * 2, true) // 字节率 = sampleRate * blockAlign
+  view.setUint16(32, 2, true) // blockAlign = 16bit * 1ch / 8
+  view.setUint16(34, 16, true) // 位深
+  writeStr(36, 'data')
+  view.setUint32(40, dataBytes, true)
+  let offset = 44
+  for (const chunk of chunks) {
+    for (let i = 0; i < chunk.length; i++) {
+      const s = Math.max(-1, Math.min(1, chunk[i]))
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true)
+      offset += 2
+    }
+  }
+  return new Blob([buffer], { type: 'audio/wav' })
 }
 
 const BUFFER_SIZE = 2048
@@ -40,17 +75,38 @@ async function createMicSource(): Promise<AudioSource> {
   analyser.fftSize = BUFFER_SIZE
   const micInput = ctx.createMediaStreamSource(stream)
   micInput.connect(analyser)
+
+  // 连续采集 PCM 用于导出：ScriptProcessor 不连到 destination，避免把麦克风声音
+  // 再次送到扬声器产生回声；它的 onaudioprocess 只负责把输入采样存下来。
+  const recorder = ctx.createScriptProcessor(BUFFER_SIZE, 1, 1)
+  const recordedChunks: Float32Array[] = []
+  recorder.onaudioprocess = (e) => {
+    recordedChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)))
+  }
+  micInput.connect(recorder)
+  // ScriptProcessor 需要连到某个节点才会被驱动；接到一个零增益节点再进 destination。
+  const silentSink = ctx.createGain()
+  silentSink.gain.value = 0
+  recorder.connect(silentSink)
+  silentSink.connect(ctx.destination)
+
   return {
     sampleRate: ctx.sampleRate,
     fill(target) {
       analyser.getFloatTimeDomainData(target)
     },
     close() {
-      // 麦克风只连到 analyser（无耳返），断开即可；共享 ctx 不能关闭，
-      // 否则下一次练声的钢琴播放会因上下文已关闭而失声。
+      // 断开所有节点并停轨；共享 ctx 不能关闭，否则下次练声的钢琴播放会失声。
       micInput.disconnect()
       analyser.disconnect()
+      recorder.disconnect()
+      silentSink.disconnect()
+      recorder.onaudioprocess = null
       stream.getTracks().forEach((t) => t.stop())
+    },
+    exportWav() {
+      if (recordedChunks.length === 0) return null
+      return encodeWav(recordedChunks, ctx.sampleRate)
     },
   }
 }
@@ -64,6 +120,9 @@ export function usePitchSession() {
   const durationSec = ref(0)
   const minMidi = ref<number | null>(null)
   const maxMidi = ref<number | null>(null)
+  /** 最近一次录音导出的 WAV，停止录音时生成，供 UI 下载 */
+  const wavBlob = ref<Blob | null>(null)
+  const wavVersion = ref(0)
   /** 滚动采样，midi 为 null 表示静音断点；普通数组 + 版本号驱动图表重绘 */
   const samples: PitchSample[] = []
   const sampleVersion = ref(0)
@@ -179,10 +238,30 @@ export function usePitchSession() {
 
   function stop() {
     if (state.value !== 'recording') return
+    // 必须在 releaseSource 关闭音源之前导出，否则采集到的 PCM 会被释放。
+    const blob = source?.exportWav() ?? null
+    wavBlob.value = blob
+    wavVersion.value++
     releaseSource()
     currentMidi.value = null
     currentFrequency.value = 0
     state.value = 'stopped'
+  }
+
+  /** 触发浏览器下载最近一次录音的 WAV 文件；无录音时什么也不做。 */
+  function downloadWav() {
+    const blob = wavBlob.value
+    if (!blob) return
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    const ts = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15).replace('T', '-')
+    a.download = `sing-${ts}.wav`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    // 延迟回收，确保下载已开始读取 blob
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   function reset() {
@@ -213,6 +292,8 @@ export function usePitchSession() {
     maxMidi.value = null
     currentMidi.value = null
     currentFrequency.value = 0
+    wavBlob.value = null
+    wavVersion.value++
   }
 
   onUnmounted(reset)
@@ -228,6 +309,8 @@ export function usePitchSession() {
     maxMidi,
     samples,
     sampleVersion,
+    wavBlob,
+    wavVersion,
     isRecording,
     rangeLabel,
     statusText,
@@ -235,5 +318,6 @@ export function usePitchSession() {
     stop,
     reset,
     toggle,
+    downloadWav,
   }
 }

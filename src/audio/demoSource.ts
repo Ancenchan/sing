@@ -39,5 +39,8 @@ export function createDemoSource() {
       phase %= 2 * Math.PI
     },
     close() {},
+    exportWav() {
+      return null // 模拟音源没有真实录音可导出
+    },
   }
 }
