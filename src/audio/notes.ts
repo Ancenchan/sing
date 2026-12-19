@@ -78,15 +78,47 @@ for (let m = PRACTICE_ROOT_MIN_MIDI; m <= PRACTICE_ROOT_MAX_MIDI; m++) PRACTICE_
 export const DEFAULT_ROOT_START = 55 // G3
 export const DEFAULT_ROOT_END = 64 // E4
 
-/** 生成从 start 到 end（含两端）的半音根音列表；若 start > end 则自动交换。 */
+/**
+ * 生成从 start 到 end 的根音列表，按「全音」（2 半音）步进；若 start > end 则自动交换。
+ * 起止本身仍可选任意半音，只是相邻组之间固定跳一个全音。
+ */
 export function buildRootSequence(start: number, end: number): number[] {
   const lo = Math.min(start, end)
   const hi = Math.max(start, end)
   const seq: number[] = []
-  for (let m = lo; m <= hi; m++) seq.push(m)
+  for (let m = lo; m <= hi; m += 2) seq.push(m)
   return seq
 }
 
 /** 1358531 琶音音程偏移（半音）：根音、大三度、纯五度、八度、纯五度、大三度、根音 */
 export const ARPEGGIO_INTERVALS = [0, 4, 7, 12, 7, 4, 0] as const
+
+/** 简谱数字 → 相对根音的半音偏移（自然大调音级）：1=do, 3=mi, 5=sol, 8=高音do, 9=高音re */
+const DEGREE_SEMITONES: Record<string, number> = {
+  '1': 0,
+  '2': 2,
+  '3': 4,
+  '4': 5,
+  '5': 7,
+  '6': 9,
+  '7': 11,
+  '8': 12,
+  '9': 14,
+}
+
+/**
+ * 解析练声音阶串（如 "13531"、"1 3 5 3 1"）为半音偏移数组。
+ * 只接受数字 1-9，空白与常见分隔符会被忽略；含非法字符或为空时返回 null。
+ */
+export function parseScaleDegrees(input: string): number[] | null {
+  const digits = input.replace(/[\s,，、\-|.]/g, '')
+  if (digits.length === 0) return null
+  const offsets: number[] = []
+  for (const ch of digits) {
+    const semi = DEGREE_SEMITONES[ch]
+    if (semi === undefined) return null
+    offsets.push(semi)
+  }
+  return offsets
+}
 

@@ -16,6 +16,7 @@ import { playNote, playArpeggioSequence, stopPlayback } from './audio/tonePlayer
 import PitchChart from './components/PitchChart.vue'
 import NoteScale from './components/NoteScale.vue'
 import StatsBar from './components/StatsBar.vue'
+import PracticeStrip from './components/PracticeStrip.vue'
 
 const {
   state,
@@ -38,6 +39,27 @@ const {
 const playingMidi = ref<number | null>(null)
 const playError = ref('')
 let activePlayId = 0
+
+// 练声条（并存的第二条）：播放互斥由 stripPlaying 协调，音高上报用于刻度高亮
+const stripRef = ref<InstanceType<typeof PracticeStrip> | null>(null)
+const stripPlaying = ref(false)
+
+function stopStripIfRunning() {
+  if (stripPlaying.value) stripRef.value?.stopStrip()
+}
+
+function onStripNote(midi: number | null) {
+  playingMidi.value = midi
+}
+
+function onStripPlayingChange(playing: boolean) {
+  stripPlaying.value = playing
+  if (playing) {
+    // 练声条接管播放：清掉原有练习条的 UI 状态
+    practicing.value = false
+    clearPracticeUI()
+  }
+}
 
 // 根音起止：从起点到终点每个半音各弹一遍 1358531
 const rootStart = ref(DEFAULT_ROOT_START) // 默认 G3
@@ -72,6 +94,7 @@ function clearPracticeUI() {
 
 function onSelectNote(midi: number) {
   playError.value = ''
+  stopStripIfRunning()
   practicing.value = false // 点单音打断练习序列
   clearPracticeUI()
   try {
@@ -89,6 +112,7 @@ function onSelectNote(midi: number) {
 
 function onPractice() {
   playError.value = ''
+  stopStripIfRunning()
   if (practicing.value) {
     stopPlayback()
     practicing.value = false
@@ -132,8 +156,9 @@ function onPractice() {
 }
 
 function onRecordToggle() {
-  // 开始录音前停止所有钢琴播放（练习序列 / 标准音），录音与练习互斥
+  // 开始录音前停止所有钢琴播放（练习序列 / 练声条 / 标准音），录音与练习互斥
   if (!isRecording.value) {
+    stopStripIfRunning()
     stopPlayback()
     practicing.value = false
     clearPracticeUI()
@@ -236,14 +261,14 @@ const buttonText = computed(() => {
       <div class="root-range">
         <label class="practice-label">
           <span class="practice-label-text">起</span>
-          <select v-model.number="rootStart" :disabled="practicing || isRecording" class="root-select">
+          <select v-model.number="rootStart" :disabled="practicing || isRecording || stripPlaying" class="root-select">
             <option v-for="m in PRACTICE_ROOT_MIDIS" :key="m" :value="m">{{ midiToNoteName(m) }}</option>
           </select>
         </label>
         <span class="range-sep">→</span>
         <label class="practice-label">
           <span class="practice-label-text">止</span>
-          <select v-model.number="rootEnd" :disabled="practicing || isRecording" class="root-select">
+          <select v-model.number="rootEnd" :disabled="practicing || isRecording || stripPlaying" class="root-select">
             <option v-for="m in PRACTICE_ROOT_MIDIS" :key="m" :value="m">{{ midiToNoteName(m) }}</option>
           </select>
         </label>
@@ -252,7 +277,7 @@ const buttonText = computed(() => {
         type="button"
         class="practice-button"
         :class="{ active: practicing }"
-        :disabled="isRecording"
+        :disabled="isRecording || stripPlaying"
         @click="onPractice"
       >
         <svg v-if="!practicing" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
@@ -260,6 +285,13 @@ const buttonText = computed(() => {
         {{ practicing ? '停止练习' : '真假音练习' }}
       </button>
     </section>
+
+    <PracticeStrip
+      ref="stripRef"
+      :disabled="practicing || isRecording"
+      @note="onStripNote"
+      @playing-change="onStripPlayingChange"
+    />
 
     <div class="controls">
       <button type="button" class="reset-button" @click="reset">

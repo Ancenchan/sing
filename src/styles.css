@@ -386,6 +386,145 @@ button:focus-visible {
   background: var(--accent-deep);
 }
 
+/* 练声条：三行配置（token / 根音起止 / 音阶）+ 状态提示 */
+.practice-strip {
+  background: var(--card);
+  border-radius: 14px;
+  padding: 9px 12px;
+  box-shadow: 0 6px 24px rgba(239, 95, 151, 0.06);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.strip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.strip-label {
+  width: 44px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.strip-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--card-hover);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.strip-input::placeholder {
+  color: var(--muted);
+  opacity: 0.85;
+}
+
+.strip-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.strip-input:disabled {
+  opacity: 0.6;
+}
+
+.strip-scale-input {
+  flex: 0 1 110px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+}
+
+.strip-range {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.strip-select-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.strip-sub-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.strip-range-note {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.strip-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.strip-button {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(239, 95, 151, 0.25);
+  transition: transform 0.1s;
+}
+
+.strip-button:active {
+  transform: scale(0.96);
+}
+
+.strip-button.ghost {
+  background: var(--card-hover);
+  color: var(--accent-deep);
+  box-shadow: none;
+}
+
+.strip-button.active {
+  background: var(--accent-deep);
+}
+
+.strip-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.strip-hint {
+  font-size: 11px;
+  line-height: 1.4;
+  padding-left: 52px;
+  color: var(--muted);
+}
+
+.hint-ok {
+  color: #2e9e6b;
+}
+
+.hint-error {
+  color: var(--error);
+}
+
 .stat {
   flex: 1;
   display: flex;
@@ -558,6 +697,19 @@ button:focus-visible {
   .app {
     gap: 8px;
   }
+
+  .practice-strip {
+    padding: 6px 10px;
+    gap: 4px;
+  }
+
+  .strip-row {
+    min-height: 26px;
+  }
+
+  .strip-input {
+    padding: 4px 8px;
+  }
 }
 
 @media (max-width: 360px) {
@@ -567,5 +719,25 @@ button:focus-visible {
 
   .note-scale {
     width: 38px;
+  }
+
+  .strip-label {
+    width: 38px;
+  }
+
+  .strip-range-note {
+    display: none;
+  }
+
+  .strip-scale-input {
+    flex-basis: 78px;
+  }
+
+  .strip-button {
+    padding: 6px 9px;
+  }
+
+  .strip-hint {
+    padding-left: 46px;
   }
 }
