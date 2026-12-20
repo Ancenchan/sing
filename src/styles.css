@@ -125,8 +125,8 @@ button:focus-visible {
   padding: 8px 8px 6px;
   box-shadow: 0 6px 24px rgba(239, 95, 151, 0.08);
   flex: 1 1 auto;
-  /* 保底高度：练习条再多也至少留出这么多给曲线，避免被挤没 */
-  min-height: 180px;
+  /* 保底高度：音域分析区保持足够高，练习条再多也不会被压扁 */
+  min-height: 320px;
   display: flex;
   flex-direction: column;
 }
