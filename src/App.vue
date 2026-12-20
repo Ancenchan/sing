@@ -40,12 +40,12 @@ const playingMidi = ref<number | null>(null)
 const playError = ref('')
 let activePlayId = 0
 
-// 练声条（并存的第二条）：播放互斥由 stripPlaying 协调，音高上报用于刻度高亮
+// 自定义练习条列表：任意一条播放时 stripPlaying 为真，用于与真假音练习/录音互斥；音高上报用于刻度高亮
 const stripRef = ref<InstanceType<typeof PracticeStrip> | null>(null)
 const stripPlaying = ref(false)
 
 function stopStripIfRunning() {
-  if (stripPlaying.value) stripRef.value?.stopStrip()
+  if (stripPlaying.value) stripRef.value?.stopAll()
 }
 
 function onStripNote(midi: number | null) {

@@ -386,6 +386,61 @@ button:focus-visible {
   background: var(--accent-deep);
 }
 
+/* 自定义练习条列表：每条与真假音练习同款，过多时内部滚动 */
+.practice-strips {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+  max-height: 42vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.practice-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* 音阶标签：显示该条配置的音阶 */
+.item-tag {
+  background: rgba(239, 95, 151, 0.12);
+  color: var(--accent);
+  border-radius: 8px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 删除单条练习的小按钮 */
+.item-remove {
+  background: transparent;
+  border: 1px solid #f6dbe6;
+  color: var(--muted);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 17px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.item-remove:active {
+  transform: scale(0.9);
+}
+
+.item-remove:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 /* 练声条：三行配置（token / 根音起止 / 音阶）+ 状态提示 */
 .practice-strip {
   background: var(--card);
