@@ -153,9 +153,8 @@ defineExpose({ stop })
       </div>
     </div>
 
-    <!-- 练习条本体：与真假音练习条同款，只是音阶为本条配置 -->
+    <!-- 练习条本体：与真假音练习条同款（起止下拉 + 播放按钮），音阶标签与删除放独立一行避免窄屏溢出 -->
     <div class="practice-bar">
-      <span class="item-tag" :title="`音阶 ${config.scale}`">{{ config.scale }}</span>
       <div class="root-range">
         <label class="practice-label">
           <span class="practice-label-text">起</span>
@@ -181,16 +180,6 @@ defineExpose({ stop })
       </div>
       <button
         type="button"
-        class="item-remove"
-        :disabled="practicing || disabled"
-        aria-label="删除这条练习"
-        title="删除这条练习"
-        @click="onRemove"
-      >
-        ×
-      </button>
-      <button
-        type="button"
         class="practice-button"
         :class="{ active: practicing }"
         :disabled="!canPlay"
@@ -200,6 +189,20 @@ defineExpose({ stop })
         <svg v-else viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1.5" /></svg>
         {{ practicing ? '停止练习' : '开始练习' }}
       </button>
+      <!-- 音阶标签 + 删除：放在播放按钮下方的一行 -->
+      <div class="item-meta">
+        <span class="item-tag" :title="`音阶 ${config.scale}`">{{ config.scale }}</span>
+        <button
+          type="button"
+          class="item-remove"
+          :disabled="practicing || disabled"
+          aria-label="删除这条练习"
+          title="删除这条练习"
+          @click="onRemove"
+        >
+          ×
+        </button>
+      </div>
     </div>
   </div>
 </template>

@@ -43,16 +43,18 @@ button:focus-visible {
   height: 100dvh;
 }
 
-/* 一屏布局：整页固定在视口高度内，图表占满剩余空间 */
+/* 一屏布局：默认图表占满剩余空间；练习条过多时整页可滚动，图表保底不被挤没 */
 .app {
   max-width: 560px;
   height: 100dvh;
   margin: 0 auto;
-  padding: 0 12px;
+  padding: 0 12px env(safe-area-inset-bottom);
   display: flex;
   flex-direction: column;
   gap: 10px;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* 吸顶读数区：滚动查看全音阶曲线时，当前音名始终可见 */
@@ -63,7 +65,7 @@ button:focus-visible {
   background: var(--bg);
   text-align: center;
   margin: 0 -12px;
-  padding: 10px 12px 2px;
+  padding: calc(10px + env(safe-area-inset-top)) 12px 2px;
   flex-shrink: 0;
 }
 
@@ -122,8 +124,9 @@ button:focus-visible {
   border-radius: 18px;
   padding: 8px 8px 6px;
   box-shadow: 0 6px 24px rgba(239, 95, 151, 0.08);
-  flex: 1;
-  min-height: 0; /* 允许收缩，图表内部自行滚动 */
+  flex: 1 1 auto;
+  /* 保底高度：练习条再多也至少留出这么多给曲线，避免被挤没 */
+  min-height: 180px;
   display: flex;
   flex-direction: column;
 }
@@ -386,15 +389,21 @@ button:focus-visible {
   background: var(--accent-deep);
 }
 
-/* 自定义练习条列表：每条与真假音练习同款，过多时内部滚动 */
+/* 自定义练习条列表：每条与真假音练习同款，过多时内部滚动，不挤压图表 */
 .practice-strips {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  flex-shrink: 0;
-  max-height: 42vh;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 34dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
+}
+
+.practice-strips::-webkit-scrollbar {
+  width: 4px;
 }
 
 .practice-item {
@@ -404,12 +413,27 @@ button:focus-visible {
   flex-shrink: 0;
 }
 
+/* 练习条内的可换行容器：根音+播放按钮第一行，音阶标签+删除第二行 */
+.practice-item .practice-bar {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.item-meta {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid rgba(239, 95, 151, 0.1);
+  padding-top: 6px;
+}
+
 /* 音阶标签：显示该条配置的音阶 */
 .item-tag {
   background: rgba(239, 95, 151, 0.12);
   color: var(--accent);
   border-radius: 8px;
-  padding: 4px 9px;
+  padding: 3px 9px;
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
