@@ -389,21 +389,12 @@ button:focus-visible {
   background: var(--accent-deep);
 }
 
-/* 自定义练习条列表：每条与真假音练习同款，过多时内部滚动，不挤压图表 */
+/* 自定义练习条列表：每条与真假音练习同款，自然铺开，随整页滚动 */
 .practice-strips {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  flex: 0 1 auto;
-  min-height: 0;
-  max-height: 34dvh;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
-}
-
-.practice-strips::-webkit-scrollbar {
-  width: 4px;
+  flex-shrink: 0;
 }
 
 .practice-item {
