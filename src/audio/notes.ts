@@ -78,15 +78,26 @@ for (let m = PRACTICE_ROOT_MIN_MIDI; m <= PRACTICE_ROOT_MAX_MIDI; m++) PRACTICE_
 export const DEFAULT_ROOT_START = 55 // G3
 export const DEFAULT_ROOT_END = 64 // E4
 
+/** 自然大调音阶相邻音级的音程（半音）：全 全 半 全 全 全 半 */
+export const MAJOR_SCALE_STEPS = [2, 2, 1, 2, 2, 2, 1] as const
+
 /**
- * 生成从 start 到 end 的根音列表，按「全音」（2 半音）步进；若 start > end 则自动交换。
- * 起止本身仍可选任意半音，只是相邻组之间固定跳一个全音。
+ * 生成从 start 到 end 的根音列表：按自然大调音阶音级逐级递进（循环使用 MAJOR_SCALE_STEPS）；
+ * 若 start > end 则自动交换。起止本身仍可选任意半音，只是相邻组之间按大调音级步进。
+ * 相比固定 +2 半音的平移，按音级递进不会连续踩进黑键调，练声时的升降号明显更少。
  */
 export function buildRootSequence(start: number, end: number): number[] {
   const lo = Math.min(start, end)
   const hi = Math.max(start, end)
-  const seq: number[] = []
-  for (let m = lo; m <= hi; m += 2) seq.push(m)
+  const seq: number[] = [lo]
+  let m = lo
+  let step = 0
+  for (;;) {
+    m += MAJOR_SCALE_STEPS[step % MAJOR_SCALE_STEPS.length]
+    step++
+    if (m > hi) break
+    seq.push(m)
+  }
   return seq
 }
 

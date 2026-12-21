@@ -166,7 +166,7 @@ export interface ArpCallbacks {
 
 /**
  * 按根音序列逐遍播放指定音阶。
- * rootMidis：根音列表（由 buildRootSequence 按全音步进生成），每个根音弹一遍音阶。
+ * rootMidis：根音列表（由 buildRootSequence 按大调音阶音级递进生成），每个根音弹一遍音阶。
  * intervals：音阶相对根音的半音偏移，默认 1358531 琶音；可传自定义练声音阶。
  * 每音 NOTE_INTERVAL 秒；组间衔接（最后一组后不休息）：
  * 最后一个音结束后静默 1 秒 → 弹下一组根音（"噔"）预告新调

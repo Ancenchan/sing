@@ -61,7 +61,7 @@ function onStripPlayingChange(playing: boolean) {
   }
 }
 
-// 根音起止：从起点到终点每个半音各弹一遍 1358531
+// 根音起止：从起点到终点按大调音阶音级逐组弹一遍 1358531
 const rootStart = ref(DEFAULT_ROOT_START) // 默认 G3
 const rootEnd = ref(DEFAULT_ROOT_END) // 默认 E4
 const practicing = ref(false)

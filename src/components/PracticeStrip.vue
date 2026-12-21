@@ -289,7 +289,7 @@ defineExpose({ stopAll })
               spellcheck="false"
               placeholder="如 13531"
             />
-            <span class="strip-scale-tip">每组升一个全音</span>
+            <span class="strip-scale-tip">每组按大调音阶升一级</span>
           </div>
 
           <p v-if="modalHint" class="modal-hint hint-error">{{ modalHint }}</p>
