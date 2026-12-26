@@ -1,6 +1,8 @@
 import { ARPEGGIO_INTERVALS, midiToFrequency } from './notes'
 
 let ctx: AudioContext | null = null
+// 钢琴声部共用的总线限幅器：只在多音叠加接近削波时压缩，常态几乎不介入
+let masterBus: DynamicsCompressorNode | null = null
 let playCounter = 0
 
 // 当前所有正在发声的钢琴声部（单音 / 琶音序列里的每个音都是一个声部）
@@ -30,7 +32,8 @@ const PARTIALS: Partial[] = [
   { ratio: 6, amp: 0.05, decay: 0.5 },
 ]
 
-const MASTER_PEAK = 0.35 // 总增益，避免多泛音叠加削波
+const MASTER_PEAK = 0.45 // 单声部峰值增益；叠加削波交由总线限幅器处理
+const HOLD_RATIO = 0.4 // 起音后保持峰值的时长比例，之后线性衰减
 const ATTACK = 0.005 // 击弦起音
 const FILTER_START = 7000
 const FILTER_END = 900
@@ -42,6 +45,13 @@ const FILTER_END = 900
 function ensureContext(): AudioContext {
   if (!ctx) {
     ctx = new AudioContext()
+    masterBus = ctx.createDynamicsCompressor()
+    masterBus.threshold.value = -1
+    masterBus.knee.value = 3
+    masterBus.ratio.value = 12
+    masterBus.attack.value = 0.002
+    masterBus.release.value = 0.15
+    masterBus.connect(ctx.destination)
     const silentBuffer = ctx.createBuffer(1, 1, ctx.sampleRate)
     const unlock = ctx.createBufferSource()
     unlock.buffer = silentBuffer
@@ -87,7 +97,7 @@ function pushTimer(handle: number) {
 }
 
 /**
- * 调度一个钢琴音：加法合成多泛音 + 快速起音 + 指数衰减 + 低通滤波随时间收窄。
+ * 调度一个钢琴音：加法合成多泛音 + 快速起音 + 保持后线性衰减 + 低通滤波随时间收窄。
  * startAt 为 AudioContext 时间轴上的绝对开始时间，duration 为衰减尾长。
  */
 function schedulePianoNote(midi: number, startAt: number, duration: number) {
@@ -97,7 +107,9 @@ function schedulePianoNote(midi: number, startAt: number, duration: number) {
   const master = audioCtx.createGain()
   master.gain.setValueAtTime(0.0001, startAt)
   master.gain.exponentialRampToValueAtTime(MASTER_PEAK, startAt + ATTACK)
-  master.gain.exponentialRampToValueAtTime(0.0001, startAt + duration)
+  // 保持一段峰值再线性衰减：全程指数衰减会让音头之后几乎无声，手机上听着偏小
+  master.gain.setValueAtTime(MASTER_PEAK, startAt + duration * HOLD_RATIO)
+  master.gain.linearRampToValueAtTime(0.0001, startAt + duration)
 
   const filter = audioCtx.createBiquadFilter()
   filter.type = 'lowpass'
@@ -106,7 +118,7 @@ function schedulePianoNote(midi: number, startAt: number, duration: number) {
   filter.frequency.exponentialRampToValueAtTime(FILTER_END, startAt + duration)
 
   master.connect(filter)
-  filter.connect(audioCtx.destination)
+  filter.connect(masterBus!)
 
   const oscillators: OscillatorNode[] = []
   for (const p of PARTIALS) {
@@ -114,10 +126,12 @@ function schedulePianoNote(midi: number, startAt: number, duration: number) {
     const gain = audioCtx.createGain()
     osc.type = 'sine'
     osc.frequency.value = baseFreq * p.ratio
-    // 该泛音的包络：起音对齐，之后按自己的速率衰减
+    // 该泛音的包络：起音对齐、保持一段后线性衰减；高次泛音 tail 更短，保留音色层次
+    const tailEnd = startAt + Math.min(duration + 0.05, Math.max(p.decay, duration * 0.6))
     gain.gain.setValueAtTime(0.0001, startAt)
     gain.gain.exponentialRampToValueAtTime(p.amp, startAt + ATTACK)
-    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + Math.max(p.decay, duration * 0.6))
+    gain.gain.setValueAtTime(p.amp, startAt + (tailEnd - startAt) * HOLD_RATIO)
+    gain.gain.linearRampToValueAtTime(0.0001, tailEnd)
 
     osc.connect(gain)
     gain.connect(master)
