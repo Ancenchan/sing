@@ -58,7 +58,8 @@ function ensureContext(): AudioContext {
     unlock.connect(ctx.destination)
     unlock.start(0)
   }
-  if (ctx.state === 'suspended') void ctx.resume()
+  // iOS 切后台后可能是非标准的 interrupted 状态，不能只判断 suspended
+  if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {})
   return ctx
 }
 
@@ -69,6 +70,18 @@ function ensureContext(): AudioContext {
  */
 export function getSharedContext(): AudioContext {
   return ensureContext()
+}
+
+/**
+ * 恢复被系统挂起的共享上下文。切屏 / 切后台 / 音频会话中断会让 AudioContext 进入
+ * suspended（iOS 上还可能是 interrupted），而 resume 只有在用户手势同步栈内或页面
+ * 重新可见时才可靠；若等到 await getUserMedia 之后再调用会脱离手势而静默失败，
+ * 表现为「第二次录音收不到声音」。
+ */
+export function resumeSharedContext(): Promise<void> {
+  const audioCtx = ensureContext()
+  if (audioCtx.state === 'running') return Promise.resolve()
+  return audioCtx.resume().then(() => undefined)
 }
 
 /** 停止当前所有发声（单音 / 琶音序列），并取消挂起的回调定时器。 */

@@ -1,6 +1,6 @@
 import { computed, onUnmounted, ref } from 'vue'
 import { detectPitch } from '../audio/pitchDetector'
-import { getSharedContext } from '../audio/tonePlayer'
+import { getSharedContext, resumeSharedContext } from '../audio/tonePlayer'
 import { midiToFrequency, midiToNoteName } from '../audio/notes'
 
 export interface PitchSample {
@@ -16,6 +16,8 @@ interface AudioSource {
   close(): void | Promise<void>
   /** 导出本次录音为 WAV Blob；不支持录制的音源（如 demo）返回 null */
   exportWav(): Blob | null
+  /** 录音过程中若共享上下文被系统挂起，尝试恢复；返回是否处于 running */
+  isRunning(): boolean
 }
 
 /** 把分块采集到的单声道 Float32 PCM 编码成 16-bit WAV。 */
@@ -70,7 +72,7 @@ async function createMicSource(): Promise<AudioSource> {
   // 复用钢琴播放的同一个 AudioContext。此前录音每次 new 一个独立上下文并 close，
   // 移动端反复「练声→录音→练声」会残留录音态音频会话，导致之后钢琴声变小。
   const ctx = getSharedContext()
-  await ctx.resume()
+  await resumeSharedContext()
   const analyser = ctx.createAnalyser()
   analyser.fftSize = BUFFER_SIZE
   const micInput = ctx.createMediaStreamSource(stream)
@@ -108,6 +110,9 @@ async function createMicSource(): Promise<AudioSource> {
       if (recordedChunks.length === 0) return null
       return encodeWav(recordedChunks, ctx.sampleRate)
     },
+    isRunning() {
+      return ctx.state === 'running'
+    },
   }
 }
 
@@ -132,8 +137,11 @@ export function usePitchSession() {
   let rafId = 0
   let startTimestamp = 0
   let lastDetect = 0
+  let lastResumeAttempt = 0
   let invalidFrames = 0
   let recentMidis: number[] = []
+  /** 录音中共享上下文被系统挂起时的提示，避免「在录音却识别不到」的静默状态 */
+  const audioSuspended = ref(false)
 
   const isRecording = computed(() => state.value === 'recording')
   const rangeLabel = computed(() =>
@@ -146,7 +154,7 @@ export function usePitchSession() {
       case 'requesting':
         return '正在请求麦克风权限…'
       case 'recording':
-        return '录音中'
+        return audioSuspended.value ? '音频被系统暂停，点一下页面恢复' : '录音中'
       case 'stopped':
         return '录音完成'
       case 'error':
@@ -174,6 +182,17 @@ export function usePitchSession() {
     durationSec.value = elapsed
     if (now - lastDetect < DETECT_INTERVAL_MS) return
     lastDetect = now
+
+    // 录音中切屏/来电等会让共享上下文再次挂起，这里周期性尝试恢复并给提示
+    if (!source.isRunning()) {
+      audioSuspended.value = true
+      if (now - lastResumeAttempt > 1000) {
+        lastResumeAttempt = now
+        void resumeSharedContext().catch(() => {})
+      }
+      return
+    }
+    if (audioSuspended.value) audioSuspended.value = false
 
     source.fill(buffer, elapsed)
     const result = detectPitch(buffer, source.sampleRate)
@@ -203,6 +222,11 @@ export function usePitchSession() {
 
   async function start() {
     if (state.value === 'requesting' || state.value === 'recording') return
+    // 必须在用户点击的同步手势栈内发起 resume：切屏/切后台后共享 AudioContext 被系统
+    // 挂起，若等到 await getUserMedia 之后再恢复，移动浏览器会脱离手势而静默失败，
+    // 导致第二次录音时 analyser 不再产出数据、识别不到声音。
+    const isDemoMode = import.meta.env.DEV && new URLSearchParams(location.search).get('demo') === '1'
+    if (!isDemoMode) void resumeSharedContext().catch(() => {})
     releaseSource()
     clearData()
     errorMessage.value = ''
@@ -230,8 +254,10 @@ export function usePitchSession() {
     }
     startTimestamp = performance.now()
     lastDetect = 0
+    lastResumeAttempt = 0
     invalidFrames = 0
     recentMidis = []
+    audioSuspended.value = false
     state.value = 'recording'
     rafId = requestAnimationFrame(tick)
   }
@@ -245,6 +271,7 @@ export function usePitchSession() {
     releaseSource()
     currentMidi.value = null
     currentFrequency.value = 0
+    audioSuspended.value = false
     state.value = 'stopped'
   }
 
@@ -296,7 +323,19 @@ export function usePitchSession() {
     wavVersion.value++
   }
 
-  onUnmounted(reset)
+  // 切屏/切后台回到前台时尝试恢复共享上下文；虽不一定在手势栈内，但对多数浏览器有效，
+  // 真正可靠的恢复仍由用户点击触发的 start() / 页面点击手势完成。
+  function onPageVisible() {
+    if (document.visibilityState === 'visible') void resumeSharedContext().catch(() => {})
+  }
+  document.addEventListener('visibilitychange', onPageVisible)
+  window.addEventListener('focus', onPageVisible)
+
+  onUnmounted(() => {
+    document.removeEventListener('visibilitychange', onPageVisible)
+    window.removeEventListener('focus', onPageVisible)
+    reset()
+  })
 
   return {
     state,

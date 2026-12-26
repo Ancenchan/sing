@@ -42,5 +42,8 @@ export function createDemoSource() {
     exportWav() {
       return null // 模拟音源没有真实录音可导出
     },
+    isRunning() {
+      return true
+    },
   }
 }
