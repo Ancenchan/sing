@@ -6,6 +6,7 @@ import {
   PRACTICE_ROOT_MIDIS,
 } from '../audio/notes'
 import {
+  BUILTIN_FALLBACK_CONFIGS,
   DEFAULT_CONFIG,
   fetchRemoteConfigs,
   loadLocalConfigs,
@@ -34,6 +35,8 @@ const emit = defineEmits<{
 const token = ref('')
 /** 仓库层：统一配置，启动时从仓库拉取，所有设备看到同一份 */
 const remoteConfigs = ref<PracticeStripConfig[]>([])
+/** 是否曾成功从仓库拉取过（含仓库为空的情况），用于区分「从未连上」与「连上但为空」 */
+const remoteLoaded = ref(false)
 /** 本机层：私有配置，只存在本机 localStorage，与仓库互不覆盖 */
 const localConfigs = ref<PracticeStripConfig[]>([])
 
@@ -91,6 +94,7 @@ async function syncFromRemote(quiet = false) {
   try {
     const remote = await fetchRemoteConfigs()
     remoteConfigs.value = remote ?? []
+    remoteLoaded.value = true
     // 旧版曾把仓库配置写进本机 localStorage，剔除这些同 id 的历史副本，避免计数虚高
     if (remote !== null) {
       const remoteIds = new Set(remote.map((c) => c.id))
@@ -104,8 +108,12 @@ async function syncFromRemote(quiet = false) {
       setHint('仓库里还没有配置，上传一条后所有设备都会统一出现', 'muted')
     }
   } catch (err) {
-    if (!quiet) {
-      setHint(`读取仓库配置失败：${err instanceof Error ? err.message : '网络错误'}`, 'error')
+    // 手机网络下所有公开源都连不上、且从未成功拉过时，用内置默认配置兜底，不让页面空白
+    if (!remoteLoaded.value) {
+      remoteConfigs.value = BUILTIN_FALLBACK_CONFIGS
+      setHint('网络暂不可达，先显示内置默认配置；联网后点「拉取仓库」获取最新', 'muted')
+    } else if (!quiet) {
+      setHint(`读取仓库失败（${err instanceof Error ? err.message : '网络错误'}），仍显示上次配置`, 'error')
     }
   } finally {
     syncing.value = false

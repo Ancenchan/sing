@@ -54,13 +54,30 @@ const LOCAL_CONFIGS_KEY = 'sing.practice-strip.configs'
 const LEGACY_CONFIG_KEY = 'sing.practice-strip.config'
 const LOCAL_TOKEN_KEY = 'sing.practice-strip.token'
 
-// 配置统一存放在仓库的固定位置；读取走 raw 免 token，写入需 token。
+// 配置统一存放在仓库的固定位置；读取走公开镜像免 token，写入需 token。
 const REPO_OWNER = 'Ancenchan'
 const REPO_NAME = 'sing'
 const BRANCH = 'main'
 const CONFIG_PATH = 'practice-strip.json'
 const API_URL = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/${CONFIG_PATH}`
-const RAW_URL = `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${BRANCH}/${CONFIG_PATH}`
+// 多个免 token 公开源依次降级：国内手机网络下 raw.githubusercontent.com 常不稳定，
+// cdn.jsdelivr.net / ghproxy.net 等镜像可兜底，均支持跨域读取。
+const RAW_URLS = [
+  `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${BRANCH}/${CONFIG_PATH}`,
+  `https://cdn.jsdelivr.net/gh/${REPO_OWNER}/${REPO_NAME}@${BRANCH}/${CONFIG_PATH}`,
+  `https://fastly.jsdelivr.net/gh/${REPO_OWNER}/${REPO_NAME}@${BRANCH}/${CONFIG_PATH}`,
+  `https://ghproxy.net/https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${BRANCH}/${CONFIG_PATH}`,
+]
+
+/**
+ * 网络完全不可达时的内置兜底配置，与仓库 practice-strip.json 保持一致。
+ * 仅在拉不到仓库且当前没有已加载的仓库配置时启用，避免首次打开/弱网下页面空白；
+ * 一旦成功拉取仓库，立即以仓库为准。
+ */
+export const BUILTIN_FALLBACK_CONFIGS: PracticeStripConfig[] = [
+  { id: 'c3a59cb5-6e67-42df-9985-6600073bca0e', rootStart: 55, rootEnd: 67, scale: '1351' },
+  { id: '89bb6fa7-5310-4a69-86fa-e9a7db020b10', rootStart: 55, rootEnd: 64, scale: '18181' },
+]
 
 /** 校验并归一化单条配置，非法时返回 null。 */
 function normalizeOne(raw: unknown): PracticeStripConfig | null {
@@ -175,21 +192,41 @@ function encodeBase64(text: string): string {
   return btoa(binary)
 }
 
+/** 带超时的 fetch，避免某个源卡住导致整个拉取长时间无响应。 */
+async function fetchWithTimeout(url: string, timeoutMs = 8000): Promise<Response> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, { cache: 'no-store', signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /**
- * 统一从仓库读取配置：走 raw 链接，免 token、无 API 限流，所有设备拉到同一份。
- * 文件不存在（404）返回 null；网络异常向上抛出。
+ * 统一从仓库读取配置：依次尝试多个公开源，免 token、无 API 限流，所有设备拉到同一份。
+ * 文件不存在（404）返回 null；所有源都失败时向上抛出错误。
  */
 export async function fetchRemoteConfigs(): Promise<PracticeStripConfig[] | null> {
-  const res = await fetch(`${RAW_URL}?t=${Date.now()}`, { cache: 'no-store' })
-  if (res.status === 404) return null
-  if (!res.ok) throw new Error(`读取仓库配置失败（HTTP ${res.status}）`)
-  let parsed: unknown = null
-  try {
-    parsed = JSON.parse(await res.text())
-  } catch {
-    parsed = null
+  let lastError: unknown = null
+  for (const base of RAW_URLS) {
+    try {
+      const res = await fetchWithTimeout(`${base}?t=${Date.now()}`)
+      if (res.status === 404) return null
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      let parsed: unknown = null
+      try {
+        parsed = JSON.parse(await res.text())
+      } catch {
+        parsed = null
+      }
+      return normalizeConfigList(parsed)
+    } catch (err) {
+      lastError = err
+      // 换下一个源继续尝试
+    }
   }
-  return normalizeConfigList(parsed)
+  throw new Error(lastError instanceof Error ? lastError.message : '网络错误')
 }
 
 /**
