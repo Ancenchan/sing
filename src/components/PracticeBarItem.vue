@@ -7,10 +7,10 @@ import {
   PRACTICE_ROOT_MIDIS,
 } from '../audio/notes'
 import { playArpeggioSequence, stopPlayback } from '../audio/tonePlayer'
-import type { PracticeStripConfig } from '../config/practiceConfig'
+import type { SourcedPracticeConfig } from '../config/practiceConfig'
 
 const props = defineProps<{
-  config: PracticeStripConfig
+  config: SourcedPracticeConfig
   /** 录音中，或另一条练习正在播放时禁用 */
   disabled: boolean
 }>()
@@ -20,8 +20,8 @@ const emit = defineEmits<{
   note: [midi: number | null]
   /** 开始/结束播放，供父组件协调互斥 */
   playingChange: [playing: boolean]
-  /** 删除这条练习配置 */
-  remove: [id: string]
+  /** 删除这条练习配置（带来源，供父组件区分仓库/本机层） */
+  remove: [cfg: SourcedPracticeConfig]
 }>()
 
 // 该条自己的音阶（简谱 → 半音偏移），无效时不可播放
@@ -118,7 +118,7 @@ function onTogglePlay() {
 
 function onRemove() {
   stop()
-  emit('remove', props.config.id)
+  emit('remove', props.config)
 }
 
 onBeforeUnmount(() => {
@@ -191,7 +191,12 @@ defineExpose({ stop })
       </button>
       <!-- 音阶标签 + 删除：放在播放按钮下方的一行 -->
       <div class="item-meta">
-        <span class="item-tag" :title="`音阶 ${config.scale}`">{{ config.scale }}</span>
+        <div class="item-tags">
+          <span class="item-tag" :title="`音阶 ${config.scale}`">{{ config.scale }}</span>
+          <span class="item-source" :class="`source-${config.source}`">
+            {{ config.source === 'remote' ? '仓库' : '本机' }}
+          </span>
+        </div>
         <button
           type="button"
           class="item-remove"

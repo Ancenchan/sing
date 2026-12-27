@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import {
   midiToNoteName,
   parseScaleDegrees,
@@ -15,6 +15,7 @@ import {
   saveRemoteConfigs,
   saveToken,
   type PracticeStripConfig,
+  type SourcedPracticeConfig,
 } from '../config/practiceConfig'
 import PracticeBarItem from './PracticeBarItem.vue'
 
@@ -31,11 +32,33 @@ const emit = defineEmits<{
 }>()
 
 const token = ref('')
-const configs = ref<PracticeStripConfig[]>([])
+/** 仓库层：统一配置，启动时从仓库拉取，所有设备看到同一份 */
+const remoteConfigs = ref<PracticeStripConfig[]>([])
+/** 本机层：私有配置，只存在本机 localStorage，与仓库互不覆盖 */
+const localConfigs = ref<PracticeStripConfig[]>([])
+
+/** 展示列表：仓库层在前、本机层在后；按 id 去重（兼容旧版曾把仓库配置写进本机） */
+const displayConfigs = computed<SourcedPracticeConfig[]>(() => {
+  const seen = new Set<string>()
+  const out: SourcedPracticeConfig[] = []
+  for (const c of remoteConfigs.value) {
+    if (seen.has(c.id)) continue
+    seen.add(c.id)
+    out.push({ ...c, source: 'remote' })
+  }
+  for (const c of localConfigs.value) {
+    if (seen.has(c.id)) continue
+    seen.add(c.id)
+    out.push({ ...c, source: 'local' })
+  }
+  return out
+})
+
 const itemRefs = ref<Record<string, InstanceType<typeof PracticeBarItem> | null>>({})
 
 const showModal = ref(false)
 const draftToken = ref('')
+const draftTarget = ref<'local' | 'remote'>('local')
 const draftStart = ref(DEFAULT_CONFIG.rootStart)
 const draftEnd = ref(DEFAULT_CONFIG.rootEnd)
 const draftScale = ref(DEFAULT_CONFIG.scale)
@@ -45,7 +68,6 @@ const hint = ref('')
 const hintKind = ref<'ok' | 'error' | 'muted'>('muted')
 const syncing = ref(false)
 const activeId = ref<string | null>(null)
-let remoteSha: string | null = null
 
 function setHint(text: string, kind: 'ok' | 'error' | 'muted' = 'muted') {
   hint.value = text
@@ -58,60 +80,33 @@ function setItemRef(id: string, el: InstanceType<typeof PracticeBarItem> | null)
 }
 
 onMounted(async () => {
-  configs.value = loadLocalConfigs()
+  localConfigs.value = loadLocalConfigs()
   token.value = loadToken()
-  if (token.value.trim()) await syncFromRemote(true)
-  else if (configs.value.length === 0) {
-    setHint('点「添加练声配置」新增一条练习条；留空 token 只在本机使用', 'muted')
-  }
+  await syncFromRemote(true)
 })
 
-/** 把当前列表写入本机；有 token 再同步到仓库。返回是否成功。 */
-async function persist(next: PracticeStripConfig[], nextToken: string): Promise<boolean> {
-  saveLocalConfigs(next)
-  saveToken(nextToken)
-  if (!nextToken) {
-    configs.value = next
-    return true
-  }
-  try {
-    const fresh = await fetchRemoteConfigs(nextToken)
-    remoteSha = fresh.sha
-    remoteSha = await saveRemoteConfigs(nextToken, next, remoteSha)
-    token.value = nextToken
-    configs.value = next
-    return true
-  } catch (err) {
-    // 本机已生效，仓库同步失败单独提示
-    configs.value = next
-    setHint(
-      `已保存到本机，但同步仓库失败：${err instanceof Error ? err.message : '网络错误'}`,
-      'error',
-    )
-    return false
-  }
-}
-
-/** 从仓库拉取列表覆盖本机；quiet=true 时静默失败，不打断启动。 */
+/** 从仓库统一拉取配置：只更新仓库层，绝不动本机层。quiet=true 时静默失败。 */
 async function syncFromRemote(quiet = false) {
-  if (!token.value.trim()) return
   syncing.value = true
   try {
-    const remote = await fetchRemoteConfigs(token.value.trim())
-    remoteSha = remote.sha
-    if (remote.configs !== null) {
-      configs.value = remote.configs
-      saveLocalConfigs(remote.configs)
-      setHint(`已从仓库读取 ${remote.configs.length} 条练习配置`, 'ok')
-    } else {
-      setHint('仓库里还没有配置，保存一次即可创建', 'muted')
+    const remote = await fetchRemoteConfigs()
+    remoteConfigs.value = remote ?? []
+    // 旧版曾把仓库配置写进本机 localStorage，剔除这些同 id 的历史副本，避免计数虚高
+    if (remote !== null) {
+      const remoteIds = new Set(remote.map((c) => c.id))
+      const cleanedLocal = localConfigs.value.filter((c) => !remoteIds.has(c.id))
+      if (cleanedLocal.length !== localConfigs.value.length) {
+        localConfigs.value = cleanedLocal
+        saveLocalConfigs(cleanedLocal)
+      }
+      setHint(`已从仓库统一读取 ${remote.length} 条配置`, 'ok')
+    } else if (!quiet) {
+      setHint('仓库里还没有配置，上传一条后所有设备都会统一出现', 'muted')
     }
   } catch (err) {
-    setHint(
-      (quiet ? '读取仓库配置失败，已使用本机配置：' : '读取失败：') +
-        (err instanceof Error ? err.message : '网络错误'),
-      'error',
-    )
+    if (!quiet) {
+      setHint(`读取仓库配置失败：${err instanceof Error ? err.message : '网络错误'}`, 'error')
+    }
   } finally {
     syncing.value = false
   }
@@ -119,11 +114,11 @@ async function syncFromRemote(quiet = false) {
 
 function openModal() {
   draftToken.value = token.value
+  draftTarget.value = 'local'
   draftStart.value = DEFAULT_CONFIG.rootStart
   draftEnd.value = DEFAULT_CONFIG.rootEnd
   draftScale.value = DEFAULT_CONFIG.scale
   modalHint.value = ''
-  showModal.value = true
 }
 
 function closeModal() {
@@ -131,7 +126,7 @@ function closeModal() {
   modalHint.value = ''
 }
 
-/** 保存：新增一条练习条（草稿校验通过后写入列表并同步）。 */
+/** 保存：新增一条练习条。存本机只写 localStorage；存仓库则上传成为统一配置。 */
 async function onSave() {
   const parsed = parseScaleDegrees(draftScale.value)
   if (parsed === null) {
@@ -142,34 +137,72 @@ async function onSave() {
     modalHint.value = '根音起点不能高于终点'
     return
   }
-
-  const cfg = makeConfig(draftStart.value, draftEnd.value, draftScale.value)
-  const next = [...configs.value, cfg]
   const nextToken = draftToken.value.trim()
-
-  syncing.value = true
-  modalHint.value = ''
-  const ok = await persist(next, nextToken)
-  syncing.value = false
-  if (!ok) {
-    // 本机已保存，保留弹窗让用户看到仓库同步失败原因
-    modalHint.value = '已保存到本机，但同步仓库失败，请查看下方提示'
+  if (draftTarget.value === 'remote' && !nextToken) {
+    modalHint.value = '上传到仓库需要填写 token'
     return
   }
-  closeModal()
-  setHint(nextToken ? '已新增练习条并同步到仓库' : '已新增练习条（未填 token，仅本机）', 'ok')
+
+  const cfg = makeConfig(draftStart.value, draftEnd.value, draftScale.value)
+  syncing.value = true
+  modalHint.value = ''
+  try {
+    if (draftTarget.value === 'remote') {
+      // 基于仓库最新列表追加，不掺入本机配置
+      const latest = (await fetchRemoteConfigs()) ?? []
+      const next = [...latest, cfg]
+      await saveRemoteConfigs(nextToken, next)
+      remoteConfigs.value = next
+      saveToken(nextToken)
+      token.value = nextToken
+      setHint('已上传到仓库，所有设备统一出现', 'ok')
+    } else {
+      const next = [...localConfigs.value, cfg]
+      saveLocalConfigs(next)
+      localConfigs.value = next
+      if (nextToken) {
+        saveToken(nextToken)
+        token.value = nextToken
+      }
+      setHint('已保存到本机（仅本机可见）', 'ok')
+    }
+    closeModal()
+  } catch (err) {
+    modalHint.value = err instanceof Error ? err.message : '网络错误'
+  } finally {
+    syncing.value = false
+  }
 }
 
-/** 删除一条练习配置。 */
-async function onRemove(id: string) {
-  if (activeId.value === id) {
+/** 删除一条练习配置：按来源只动对应的那一层。 */
+async function onRemove(cfg: SourcedPracticeConfig) {
+  if (activeId.value === cfg.id) {
     activeId.value = null
     emit('playingChange', false)
   }
-  const next = configs.value.filter((c) => c.id !== id)
-  await persist(next, token.value.trim())
-  if (!hint.value.startsWith('已保存到本机')) {
-    setHint('已删除该练习条', 'ok')
+  if (cfg.source === 'local') {
+    const next = localConfigs.value.filter((c) => c.id !== cfg.id)
+    saveLocalConfigs(next)
+    localConfigs.value = next
+    setHint('已删除本机练习条', 'ok')
+    return
+  }
+  const nextToken = token.value.trim()
+  if (!nextToken) {
+    setHint('删除仓库配置需要填写 token（可在「添加练声配置」里填）', 'error')
+    return
+  }
+  syncing.value = true
+  try {
+    const latest = (await fetchRemoteConfigs()) ?? []
+    const next = latest.filter((c) => c.id !== cfg.id)
+    await saveRemoteConfigs(nextToken, next)
+    remoteConfigs.value = next
+    setHint('已从仓库删除该练习条', 'ok')
+  } catch (err) {
+    setHint(`删除失败：${err instanceof Error ? err.message : '网络错误'}`, 'error')
+  } finally {
+    syncing.value = false
   }
 }
 
@@ -198,21 +231,21 @@ function stopAll() {
   emit('playingChange', false)
 }
 
-defineExpose({ stopAll })
+defineExpose({ stopAll, syncFromRemote })
 </script>
 
 <template>
   <div class="practice-strips">
     <!-- 每条配置生成一条与真假音练习同款的练习条 -->
     <PracticeBarItem
-      v-for="cfg in configs"
-      :key="cfg.id"
-      :ref="(el) => setItemRef(cfg.id, el as InstanceType<typeof PracticeBarItem> | null)"
+      v-for="cfg in displayConfigs"
+      :key="`${cfg.source}-${cfg.id}`"
+      :ref="(el) => setItemRef(`${cfg.source}-${cfg.id}`, el as InstanceType<typeof PracticeBarItem> | null)"
       :config="cfg"
       :disabled="props.disabled"
       @note="onNote"
-      @playing-change="(playing: boolean) => onPlayingChange(cfg.id, playing)"
-      @remove="onRemove"
+      @playing-change="(playing: boolean) => onPlayingChange(`${cfg.source}-${cfg.id}`, playing)"
+      @remove="onRemove(cfg)"
     />
 
     <!-- 入口：添加练声配置（弹窗） -->
@@ -220,9 +253,17 @@ defineExpose({ stopAll })
       <div class="strip-main">
         <div class="strip-info">
           <span class="strip-title">练声配置</span>
-          <span class="strip-summary">{{ configs.length }} 条练习条</span>
+          <span class="strip-summary">仓库 {{ remoteConfigs.length }} 条 · 本机 {{ localConfigs.length }} 条</span>
         </div>
         <div class="strip-actions">
+          <button
+            type="button"
+            class="strip-button ghost"
+            :disabled="props.disabled || syncing"
+            @click="syncFromRemote()"
+          >
+            拉取仓库
+          </button>
           <button
             type="button"
             class="strip-button ghost"
@@ -246,6 +287,28 @@ defineExpose({ stopAll })
 
         <div class="modal-body">
           <div class="strip-row">
+            <span class="strip-label">保存到</span>
+            <div class="strip-target">
+              <button
+                type="button"
+                class="target-option"
+                :class="{ active: draftTarget === 'local' }"
+                @click="draftTarget = 'local'"
+              >
+                本机
+              </button>
+              <button
+                type="button"
+                class="target-option"
+                :class="{ active: draftTarget === 'remote' }"
+                @click="draftTarget = 'remote'"
+              >
+                仓库（统一）
+              </button>
+            </div>
+          </div>
+
+          <div class="strip-row">
             <label class="strip-label" for="strip-token">Token</label>
             <input
               id="strip-token"
@@ -254,7 +317,7 @@ defineExpose({ stopAll })
               type="password"
               autocomplete="off"
               spellcheck="false"
-              placeholder="选填 · 填了才能同步到仓库"
+              :placeholder="draftTarget === 'remote' ? '上传到仓库必填' : '选填 · 填了才能管理仓库配置'"
             />
           </div>
 

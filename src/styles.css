@@ -419,7 +419,14 @@ button:focus-visible {
   padding-top: 6px;
 }
 
-/* 音阶标签：显示该条配置的音阶 */
+/* 音阶标签 + 来源标签：显示该条配置的音阶与归属（仓库 / 本机） */
+.item-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .item-tag {
   background: rgba(239, 95, 151, 0.12);
   color: var(--accent);
@@ -429,6 +436,49 @@ button:focus-visible {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.item-source {
+  border-radius: 8px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.item-source.source-remote {
+  background: rgba(46, 158, 107, 0.12);
+  color: #2e9e6b;
+}
+
+.item-source.source-local {
+  background: var(--card-hover);
+  color: var(--muted);
+}
+
+/* 保存位置切换：本机 / 仓库 */
+.strip-target {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+}
+
+.target-option {
+  flex: 1;
+  background: var(--card-hover);
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+
+.target-option.active {
+  background: rgba(239, 95, 151, 0.12);
+  border-color: var(--accent);
+  color: var(--accent-deep);
 }
 
 /* 删除单条练习的小按钮 */
