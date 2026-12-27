@@ -22,21 +22,23 @@ interface PianoVoice {
   oscillators: OscillatorNode[]
 }
 
-// 钢琴加法合成参数：基频 + 2~6 次泛音，幅度递减、衰减递快
+// 钢琴加法合成参数：基频 + 2~6 次泛音。
+// 中高频泛音（2~5 次）幅度较原先提高：手机小喇叭对 200~400Hz 的基频辐射很弱，
+// 能量集中在低频时主观响度偏低；抬高泛音比重能让声音更亮、外放更清晰。
 const PARTIALS: Partial[] = [
-  { ratio: 1, amp: 1.0, decay: 3.0 },
-  { ratio: 2, amp: 0.5, decay: 2.0 },
-  { ratio: 3, amp: 0.25, decay: 1.4 },
-  { ratio: 4, amp: 0.15, decay: 1.0 },
-  { ratio: 5, amp: 0.08, decay: 0.7 },
-  { ratio: 6, amp: 0.05, decay: 0.5 },
+  { ratio: 1, amp: 0.72, decay: 3.0 },
+  { ratio: 2, amp: 0.58, decay: 2.4 },
+  { ratio: 3, amp: 0.42, decay: 1.8 },
+  { ratio: 4, amp: 0.28, decay: 1.4 },
+  { ratio: 5, amp: 0.16, decay: 1.0 },
+  { ratio: 6, amp: 0.08, decay: 0.8 },
 ]
 
-const MASTER_PEAK = 0.45 // 单声部峰值增益；叠加削波交由总线限幅器处理
-const HOLD_RATIO = 0.4 // 起音后保持峰值的时长比例，之后线性衰减
+const MASTER_PEAK = 0.55 // 单声部峰值增益；单音峰值约 -1dBFS，叠加削波交由总线限幅器处理
+const HOLD_RATIO = 0.45 // 起音后保持峰值的时长比例，之后线性衰减（保持更久，尾音更饱满）
 const ATTACK = 0.005 // 击弦起音
 const FILTER_START = 7000
-const FILTER_END = 900
+const FILTER_END = 2400 // 尾音低通终点抬高：900Hz 会把泛音砍光只剩闷基频，外放听感偏小
 
 /**
  * 首次点击时创建并解锁音频上下文。
@@ -45,12 +47,14 @@ const FILTER_END = 900
 function ensureContext(): AudioContext {
   if (!ctx) {
     ctx = new AudioContext()
+    // 接近 brickwall 的限幅器：单音峰值约 -1dBFS 完全不受影响，
+    // 仅当相邻音重叠逼近 0dBFS 时把峰值压住，避免削波破音
     masterBus = ctx.createDynamicsCompressor()
-    masterBus.threshold.value = -1
-    masterBus.knee.value = 3
-    masterBus.ratio.value = 12
-    masterBus.attack.value = 0.002
-    masterBus.release.value = 0.15
+    masterBus.threshold.value = -0.5
+    masterBus.knee.value = 0
+    masterBus.ratio.value = 20
+    masterBus.attack.value = 0.001
+    masterBus.release.value = 0.08
     masterBus.connect(ctx.destination)
     const silentBuffer = ctx.createBuffer(1, 1, ctx.sampleRate)
     const unlock = ctx.createBufferSource()
