@@ -33,10 +33,9 @@ const emit = defineEmits<{
 }>()
 
 const token = ref('')
-/** 仓库层：统一配置，启动时从仓库拉取，所有设备看到同一份 */
-const remoteConfigs = ref<PracticeStripConfig[]>([])
-/** 是否曾成功从仓库拉取过（含仓库为空的情况），用于区分「从未连上」与「连上但为空」 */
-const remoteLoaded = ref(false)
+/** 仓库层：统一配置，启动时从仓库拉取，所有设备看到同一份；
+ * 初值即为内置默认配置，确保弱网/拉取失败时也至少有 2 条，不会空白 */
+const remoteConfigs = ref<PracticeStripConfig[]>(BUILTIN_FALLBACK_CONFIGS)
 /** 本机层：私有配置，只存在本机 localStorage，与仓库互不覆盖 */
 const localConfigs = ref<PracticeStripConfig[]>([])
 
@@ -93,10 +92,10 @@ async function syncFromRemote(quiet = false) {
   syncing.value = true
   try {
     const remote = await fetchRemoteConfigs()
-    remoteConfigs.value = remote ?? []
-    remoteLoaded.value = true
-    // 旧版曾把仓库配置写进本机 localStorage，剔除这些同 id 的历史副本，避免计数虚高
-    if (remote !== null) {
+    // 只有确实拉到非空配置才覆盖内置默认；空数组/404 一律保留默认，绝不变成 0 条
+    if (remote !== null && remote.length > 0) {
+      remoteConfigs.value = remote
+      // 旧版曾把仓库配置写进本机 localStorage，剔除这些同 id 的历史副本，避免计数虚高
       const remoteIds = new Set(remote.map((c) => c.id))
       const cleanedLocal = localConfigs.value.filter((c) => !remoteIds.has(c.id))
       if (cleanedLocal.length !== localConfigs.value.length) {
@@ -105,15 +104,12 @@ async function syncFromRemote(quiet = false) {
       }
       setHint(`已从仓库统一读取 ${remote.length} 条配置`, 'ok')
     } else if (!quiet) {
-      setHint('仓库里还没有配置，上传一条后所有设备都会统一出现', 'muted')
+      setHint('仓库里还没有配置，当前显示内置默认配置', 'muted')
     }
   } catch (err) {
-    // 手机网络下所有公开源都连不上、且从未成功拉过时，用内置默认配置兜底，不让页面空白
-    if (!remoteLoaded.value) {
-      remoteConfigs.value = BUILTIN_FALLBACK_CONFIGS
-      setHint('网络暂不可达，先显示内置默认配置；联网后点「拉取仓库」获取最新', 'muted')
-    } else if (!quiet) {
-      setHint(`读取仓库失败（${err instanceof Error ? err.message : '网络错误'}），仍显示上次配置`, 'error')
+    // 所有公开源都连不上时保留内置默认配置，不让页面空白
+    if (!quiet) {
+      setHint(`读取仓库失败（${err instanceof Error ? err.message : '网络错误'}），仍显示内置默认配置`, 'error')
     }
   } finally {
     syncing.value = false

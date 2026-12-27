@@ -209,23 +209,31 @@ async function fetchWithTimeout(url: string, timeoutMs = 8000): Promise<Response
  */
 export async function fetchRemoteConfigs(): Promise<PracticeStripConfig[] | null> {
   let lastError: unknown = null
+  let sawValidEmpty = false
   for (const base of RAW_URLS) {
     try {
       const res = await fetchWithTimeout(`${base}?t=${Date.now()}`)
       if (res.status === 404) return null
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      let parsed: unknown = null
+      // 某些移动网络/代理会返回 200 但内容是 HTML 提示页或空数组，
+      // 必须解析成功且确实有配置才算有效，否则继续降级到下一个源
+      let parsed: unknown
       try {
         parsed = JSON.parse(await res.text())
       } catch {
-        parsed = null
+        throw new Error('返回内容不是合法 JSON')
       }
-      return normalizeConfigList(parsed)
+      const configs = normalizeConfigList(parsed)
+      if (configs.length > 0) return configs
+      // 合法但为空：记为「可能确实为空」，继续确认其它源，避免单个源被劫持成 [] 就误判为 0 条
+      sawValidEmpty = true
     } catch (err) {
       lastError = err
       // 换下一个源继续尝试
     }
   }
+  // 所有源都正常返回空数组，才认定仓库确实为空
+  if (sawValidEmpty) return []
   throw new Error(lastError instanceof Error ? lastError.message : '网络错误')
 }
 
