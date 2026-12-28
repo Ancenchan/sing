@@ -123,6 +123,7 @@ function openModal() {
   draftEnd.value = DEFAULT_CONFIG.rootEnd
   draftScale.value = DEFAULT_CONFIG.scale
   modalHint.value = ''
+  showModal.value = true
 }
 
 function closeModal() {
