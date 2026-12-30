@@ -562,6 +562,17 @@ button:focus-visible {
   font-weight: 600;
 }
 
+.strip-preview {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--accent-deep);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
 .strip-input {
   flex: 1;
   min-width: 0;

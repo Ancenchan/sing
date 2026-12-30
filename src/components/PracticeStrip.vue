@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import {
+  buildRootSequence,
   midiToNoteName,
   parseScaleDegrees,
   PRACTICE_ROOT_MIDIS,
@@ -65,6 +66,13 @@ const draftStart = ref(DEFAULT_CONFIG.rootStart)
 const draftEnd = ref(DEFAULT_CONFIG.rootEnd)
 const draftScale = ref(DEFAULT_CONFIG.scale)
 const modalHint = ref('')
+
+/** 弹窗里调整起止时实时预览会生成的根音序列 */
+const draftRoots = computed(() => buildRootSequence(draftStart.value, draftEnd.value))
+const draftRootsPreview = computed(() => {
+  const names = draftRoots.value.map(midiToNoteName)
+  return names.length > 10 ? `${names.slice(0, 10).join(' → ')} … 共 ${names.length} 组` : names.join(' → ')
+})
 
 const hint = ref('')
 const hintKind = ref<'ok' | 'error' | 'muted'>('muted')
@@ -179,6 +187,46 @@ async function onSave() {
   }
 }
 
+/** 在练声条上直接调整起止：实时生效并按来源持久化。 */
+async function onRangeChange(
+  cfg: SourcedPracticeConfig,
+  patch: { rootStart?: number; rootEnd?: number },
+) {
+  if (cfg.source === 'local') {
+    const next = localConfigs.value.map((c) => (c.id === cfg.id ? { ...c, ...patch } : c))
+    saveLocalConfigs(next)
+    localConfigs.value = next
+    setHint('已更新本机练声条起止', 'ok')
+    return
+  }
+
+  // 仓库层：先改本地展示，有 token 时立即写回仓库，让所有设备统一更新
+  const applyLocal = () => {
+    remoteConfigs.value = remoteConfigs.value.map((c) =>
+      c.id === cfg.id ? { ...c, ...patch } : c,
+    )
+  }
+  const nextToken = token.value.trim()
+  if (!nextToken) {
+    applyLocal()
+    setHint('起止已调整（仅本次生效）；填 token 后可同步到仓库', 'muted')
+    return
+  }
+  syncing.value = true
+  try {
+    const latest = (await fetchRemoteConfigs()) ?? BUILTIN_FALLBACK_CONFIGS
+    const next = latest.map((c) => (c.id === cfg.id ? { ...c, ...patch } : c))
+    await saveRemoteConfigs(nextToken, next)
+    remoteConfigs.value = next
+    setHint('已同步到仓库，所有设备统一更新', 'ok')
+  } catch (err) {
+    applyLocal()
+    setHint(`仓库同步失败（${err instanceof Error ? err.message : '网络错误'}），仅本次生效`, 'error')
+  } finally {
+    syncing.value = false
+  }
+}
+
 /** 删除一条练习配置：按来源只动对应的那一层。 */
 async function onRemove(cfg: SourcedPracticeConfig) {
   if (activeId.value === cfg.id) {
@@ -250,6 +298,7 @@ defineExpose({ stopAll, syncFromRemote })
       :disabled="props.disabled"
       @note="onNote"
       @playing-change="(playing: boolean) => onPlayingChange(`${cfg.source}-${cfg.id}`, playing)"
+      @range-change="onRangeChange"
       @remove="onRemove(cfg)"
     />
 
@@ -343,6 +392,11 @@ defineExpose({ stopAll, syncFromRemote })
                 </select>
               </label>
             </div>
+          </div>
+
+          <div class="strip-row">
+            <span class="strip-label">根音预览</span>
+            <span class="strip-preview">{{ draftRootsPreview }}</span>
           </div>
 
           <div class="strip-row">

@@ -22,6 +22,8 @@ const emit = defineEmits<{
   playingChange: [playing: boolean]
   /** 删除这条练习配置（带来源，供父组件区分仓库/本机层） */
   remove: [cfg: SourcedPracticeConfig]
+  /** 起止实时调整，交由父组件持久化（本机层或仓库层） */
+  rangeChange: [cfg: SourcedPracticeConfig, patch: { rootStart?: number; rootEnd?: number }]
 }>()
 
 // 该条自己的音阶（简谱 → 半音偏移），无效时不可播放
@@ -116,6 +118,16 @@ function onTogglePlay() {
   activePlayId = playArpeggioSequence(roots.value, callbacks(), intervals.value)
 }
 
+function onStartChange(event: Event) {
+  const value = Number((event.target as HTMLSelectElement).value)
+  if (value !== props.config.rootStart) emit('rangeChange', props.config, { rootStart: value })
+}
+
+function onEndChange(event: Event) {
+  const value = Number((event.target as HTMLSelectElement).value)
+  if (value !== props.config.rootEnd) emit('rangeChange', props.config, { rootEnd: value })
+}
+
 function onRemove() {
   stop()
   emit('remove', props.config)
@@ -159,9 +171,10 @@ defineExpose({ stop })
         <label class="practice-label">
           <span class="practice-label-text">起</span>
           <select
-            v-model.number="config.rootStart"
+            :value="config.rootStart"
             :disabled="practicing || disabled"
             class="root-select"
+            @change="onStartChange"
           >
             <option v-for="m in PRACTICE_ROOT_MIDIS" :key="m" :value="m">{{ midiToNoteName(m) }}</option>
           </select>
@@ -170,9 +183,10 @@ defineExpose({ stop })
         <label class="practice-label">
           <span class="practice-label-text">止</span>
           <select
-            v-model.number="config.rootEnd"
+            :value="config.rootEnd"
             :disabled="practicing || disabled"
             class="root-select"
+            @change="onEndChange"
           >
             <option v-for="m in PRACTICE_ROOT_MIDIS" :key="m" :value="m">{{ midiToNoteName(m) }}</option>
           </select>
