@@ -77,6 +77,7 @@ const RAW_URLS = [
 export const BUILTIN_FALLBACK_CONFIGS: PracticeStripConfig[] = [
   { id: 'c3a59cb5-6e67-42df-9985-6600073bca0e', rootStart: 55, rootEnd: 67, scale: '1351' },
   { id: '89bb6fa7-5310-4a69-86fa-e9a7db020b10', rootStart: 55, rootEnd: 64, scale: '18181' },
+  { id: '6f71baf2-eb55-4ea8-a3b1-84b1936eebaf', rootStart: 55, rootEnd: 64, scale: '1531' },
 ]
 
 /** 校验并归一化单条配置，非法时返回 null。 */
